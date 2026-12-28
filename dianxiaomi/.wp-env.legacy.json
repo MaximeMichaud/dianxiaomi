@@ -7,7 +7,7 @@
   "testsEnvironment": false,
   "phpmyadmin": false,
   "plugins": [
-    "https://downloads.wordpress.org/plugin/woocommerce.10.7.0.zip",
+    "https://downloads.wordpress.org/plugin/woocommerce.10.7.1.zip",
     "."
   ],
   "config": {
