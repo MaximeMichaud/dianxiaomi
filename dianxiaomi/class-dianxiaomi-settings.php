@@ -244,6 +244,13 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 			$new_input['use_track_button'] = true;
 		}
 
+		// The page has no field for this key, so a missing value means unchanged.
+		$stored = get_option( 'dianxiaomi_option_name' );
+		$source = array_key_exists( 'exclude_from_wc_rest_api', $input ) ? $input : $stored;
+		if ( is_array( $source ) && ! empty( $source['exclude_from_wc_rest_api'] ) ) {
+			$new_input['exclude_from_wc_rest_api'] = true;
+		}
+
 		return $new_input;
 	}
 
