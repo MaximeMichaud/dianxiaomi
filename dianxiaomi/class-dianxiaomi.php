@@ -476,6 +476,12 @@ final class Dianxiaomi implements Subscriber_Interface {
 			return;
 		}
 
+		$date_format = __( 'l jS F Y', 'wc_shipment_tracking' );
+		if ( 'l jS F Y' === $date_format && ! str_starts_with( determine_locale(), 'en' ) ) {
+			// "S" always prints an English ordinal suffix.
+			$date_format = wc_date_format();
+		}
+
 		$values        = array();
 		$field_aliases = array();
 		foreach ( $this->dianxiaomi_fields as $field ) {
@@ -497,7 +503,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 			if ( $field_type === 'date' && $meta_str !== '' ) {
 				// Numeric meta is a unix timestamp. date_i18n() would shift midnight east of UTC to the previous day.
 				$timestamp            = is_numeric( $meta_str ) ? (int) $meta_str : strtotime( $meta_str );
-				$values[ $field_id ] = is_int( $timestamp ) && $timestamp > 0 ? dianxiaomi_wpdate( __( 'l jS F Y', 'wc_shipment_tracking' ), $timestamp ) : '';
+				$values[ $field_id ] = is_int( $timestamp ) && $timestamp > 0 ? dianxiaomi_wpdate( $date_format, $timestamp ) : '';
 			} else {
 				$values[ $field_id ] = $meta_str;
 			}

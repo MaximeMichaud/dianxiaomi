@@ -222,4 +222,25 @@ class TrackingOutputRegressionTest extends TestCase {
 		$this->assertStringContainsString( 'value="2025-12-01"', $meta_box );
 		$this->assertSame( '2025-12-01 00:00', $site_day );
 	}
+
+	public function test_ship_date_has_no_english_ordinal_in_another_language(): void {
+		$french      = static fn(): string => 'fr_FR';
+		$date_format = get_option( 'date_format' );
+		$order       = $this->create_order();
+		$this->set_tracking_info( $order, 'deutsch-post', 'DE2', 'Deutsche Post' );
+		$order->update_meta_data( '_dianxiaomi_tracking_shipdate', (string) strtotime( '2024-06-01 12:00:00' ) );
+		$order->update_meta_data( '_dianxiaomi_tracking_required_fields', 'tracking_ship_date' );
+		$order->save();
+
+		update_option( 'date_format', 'j F Y' );
+		add_filter( 'locale', $french );
+		try {
+			$page = $this->order_page( $order );
+		} finally {
+			remove_filter( 'locale', $french );
+			update_option( 'date_format', $date_format );
+		}
+
+		$this->assertStringContainsString( '(1 June 2024)', $page );
+	}
 }
