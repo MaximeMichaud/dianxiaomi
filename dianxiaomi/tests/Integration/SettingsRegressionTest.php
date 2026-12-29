@@ -167,6 +167,37 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( $options, get_option( self::OPTION ) );
 	}
 
+	/**
+	 * The field asks for a domain. Without a path, the number was glued to the host name.
+	 *
+	 * @dataProvider tracking_domains
+	 */
+	public function test_bare_tracking_domain_is_separated_from_the_number( string $domain, string $expected ): void {
+		$this->store_before_admin( array( 'plugin' => 'dianxiaomi' ) );
+		$this->submit_form( array( 'custom_domain' => $domain ) );
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', 'NUM123', 'UPS' );
+		$plugin = $this->load_plugin();
+		ob_start();
+		$plugin->display_tracking_info( $order->get_id() );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'href="' . $expected . '"', $html );
+	}
+
+	/** @return array<string, array{0: string, 1: string}> */
+	public static function tracking_domains(): array {
+		return array(
+			'host with scheme'    => array( 'https://shop.aftership.com', 'https://shop.aftership.com/NUM123' ),
+			'host without scheme' => array( 'shop.aftership.com', '//shop.aftership.com/NUM123' ),
+			'host with port'      => array( ' https://track.example.com:8443 ', 'https://track.example.com:8443/NUM123' ),
+			'trailing slash'      => array( 'https://shop.aftership.com/', 'https://shop.aftership.com/NUM123' ),
+			'path prefix'         => array( 'https://track.example.com/parcel-', 'https://track.example.com/parcel-NUM123' ),
+			'query prefix'        => array( 'track.example.com?num=', '//track.example.com?num=NUM123' ),
+			'fragment prefix'     => array( 'https://t.17track.net/en#nums=', 'https://t.17track.net/en#nums=NUM123' ),
+			'cleared field'       => array( '', 'https://t.17track.net/en#nums=NUM123' ),
+		);
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;

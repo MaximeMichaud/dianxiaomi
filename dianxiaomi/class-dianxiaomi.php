@@ -76,6 +76,10 @@ final class Dianxiaomi implements Subscriber_Interface {
 			$this->plugin           = isset( $options['plugin'] ) && is_string( $options['plugin'] ) ? $options['plugin'] : '';
 			$this->use_track_button = ! empty( $options['use_track_button'] );
 			$this->custom_domain    = isset( $options['custom_domain'] ) && is_string( $options['custom_domain'] ) ? $options['custom_domain'] : '';
+			// The tracking number is appended to this prefix. A bare host needs a slash first.
+			if ( preg_match( '#^(?:[a-z][a-z0-9+.-]*:)?(?://)?[^/?\#]+$#i', $this->custom_domain ) === 1 ) {
+				$this->custom_domain .= '/';
+			}
 
 			// Handle couriers as string (comma-separated) or array.
 			$couriers = $options['couriers'] ?? array();
