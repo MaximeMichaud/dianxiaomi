@@ -189,4 +189,37 @@ class OrderReadRegressionTest extends TestCase {
 		$this->assertSame( 1, $this->request( '/orders/count', $since )['count'] );
 		$this->assertSame( array( $draft ), $this->listed_ids( $since . '&status=checkout-draft' ) );
 	}
+
+	/**
+	 * limit=-1 puts every order on page 1, so page 2 has nothing left.
+	 *
+	 * @dataProvider storage_modes
+	 */
+	public function test_unlimited_list_has_a_single_page( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$ids   = array( $this->create_dated_order( '2043-01-01T12:00:00Z' ), $this->create_dated_order( '2043-01-02T12:00:00Z' ) );
+		$query = 'filter[limit]=-1&filter[created_at_min]=2043-01-01T00:00:00Z';
+
+		$this->assertSame( array_reverse( $ids ), $this->listed_ids( $query ) );
+		$this->assertSame( '1', $this->server->sent_headers['X-WC-TotalPages'] );
+		$this->assertSame( array(), $this->listed_ids( $query . '&page=2' ) );
+		$this->assertSame( '2', $this->server->sent_headers['X-WC-Total'] );
+	}
+
+	/**
+	 * @dataProvider storage_modes
+	 */
+	public function test_unlimited_list_honors_the_offset( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$ids = array();
+		foreach ( range( 1, 3 ) as $day ) {
+			$ids[] = $this->create_dated_order( "2044-01-0{$day}T12:00:00Z" );
+		}
+
+		$this->assertSame(
+			array( $ids[0] ),
+			$this->listed_ids( 'filter[limit]=-1&filter[offset]=2&filter[created_at_min]=2044-01-01T00:00:00Z' )
+		);
+		$this->assertSame( '3', $this->server->sent_headers['X-WC-Total'] );
+	}
 }

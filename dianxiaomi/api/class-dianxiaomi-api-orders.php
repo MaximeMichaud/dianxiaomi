@@ -588,6 +588,10 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		$offset = filter_var( $args['offset'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
 		if ( false !== $offset ) {
 			$query_args['offset'] = $offset;
+			if ( -1 === $query_args['limit'] ) {
+				// Classic storage ignores an offset without a row count.
+				$query_args['limit'] = PHP_INT_MAX;
+			}
 		}
 
 		$query_args['status'] = $this->query_statuses( $args['status'] ?? null );
@@ -608,7 +612,8 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			$query_args['date_modified'] = $modified;
 		}
 
-		$order_ids = wc_get_orders( $query_args );
+		// Page 1 of an unlimited list already holds every order.
+		$order_ids = -1 === $query_args['limit'] && $query_args['page'] > 1 ? array() : wc_get_orders( $query_args );
 
 		// Build a fake WP_Query object for pagination header compatibility.
 		$count_args            = $query_args;
