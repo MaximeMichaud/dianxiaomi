@@ -172,4 +172,21 @@ class OrderReadRegressionTest extends TestCase {
 			}
 		}
 	}
+
+	/**
+	 * The block checkout stores a draft before the customer confirms anything.
+	 *
+	 * @dataProvider storage_modes
+	 */
+	public function test_unfinished_checkouts_are_not_orders( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$order = $this->create_dated_order( '2042-01-01T12:00:00Z', 'processing' );
+		$draft = $this->create_dated_order( '2042-01-01T13:00:00Z', 'checkout-draft' );
+		$since = 'filter[created_at_min]=2042-01-01T00:00:00Z';
+
+		$this->assertSame( array( $order ), $this->listed_ids( $since ) );
+		$this->assertSame( '1', $this->server->sent_headers['X-WC-Total'] );
+		$this->assertSame( 1, $this->request( '/orders/count', $since )['count'] );
+		$this->assertSame( array( $draft ), $this->listed_ids( $since . '&status=checkout-draft' ) );
+	}
 }

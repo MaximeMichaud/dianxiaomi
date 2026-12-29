@@ -634,6 +634,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 	 *
 	 * A string may list several statuses separated by commas. A repeated query
 	 * parameter arrives as a list and selects those statuses, not every order.
+	 * Without a status, unfinished checkouts are left out.
 	 *
 	 * @param mixed $status Requested status or statuses.
 	 * @return array<int, string>
@@ -665,7 +666,8 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		}
 
 		if ( array() === $statuses ) {
-			return array_keys( wc_get_order_statuses() );
+			// The block checkout stores a draft before the customer places the order.
+			return array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) );
 		}
 		return $statuses;
 	}
