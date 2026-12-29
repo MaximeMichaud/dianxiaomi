@@ -222,4 +222,22 @@ class OrderReadRegressionTest extends TestCase {
 		);
 		$this->assertSame( '3', $this->server->sent_headers['X-WC-Total'] );
 	}
+
+	/**
+	 * An empty fields parameter selects nothing in particular. It does not ask for empty orders.
+	 */
+	public function test_blank_field_names_do_not_empty_the_orders(): void {
+		$this->use_storage( true );
+		$id    = $this->create_dated_order( '2045-01-01T12:00:00Z' );
+		$since = '&filter[created_at_min]=2045-01-01T00:00:00Z';
+
+		foreach ( array( 'fields=', 'fields[]=' ) as $fields ) {
+			$this->assertSame( array( $id ), $this->listed_ids( $fields . $since ), $fields );
+			$this->assertSame( $id, $this->request( "/orders/{$id}", $fields )['order']['id'] ?? null, $fields );
+		}
+		$this->assertSame(
+			array( 'id' => $id, 'status' => 'on-hold' ),
+			$this->request( "/orders/{$id}", 'fields=id, status,' )['order']
+		);
+	}
 }

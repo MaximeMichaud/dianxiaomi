@@ -265,7 +265,11 @@ class Dianxiaomi_API_Resource implements Subscriber_Interface {
 			return $data;
 		}
 
-		$fields     = explode( ',', implode( ',', $fields ) );
+		$fields = array_filter( array_map( 'trim', explode( ',', implode( ',', $fields ) ) ), static fn( string $field ): bool => '' !== $field );
+		if ( array() === $fields ) {
+			// "fields=" names no field. It must not empty the resource.
+			return $data;
+		}
 		$sub_fields = array();
 
 		// Extraire les sous-champs
