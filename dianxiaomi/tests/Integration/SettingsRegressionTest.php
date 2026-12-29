@@ -280,6 +280,16 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( array( 'ups', 'fedex' ), $this->load_plugin()->couriers );
 	}
 
+	/**
+	 * Removing one entry from a stored array leaves a hole. admin.js needs a JSON list.
+	 */
+	public function test_courier_array_with_a_hole_stays_a_json_list(): void {
+		$couriers = array( 'ups', 'fedex', 'dhl' );
+		unset( $couriers[1] );
+		$this->store_before_admin( array( 'couriers' => $couriers ) );
+		$this->assertSame( '["ups","dhl"]', wp_json_encode( $this->load_plugin()->couriers ) );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
