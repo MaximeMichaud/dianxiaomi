@@ -302,7 +302,13 @@ class Dianxiaomi_API_Server {
 				$post_params = $this->params['POST'] ?? array();
 				$args        = array_merge( $args, $get_params, $post_params );
 				if ( $supported & self::ACCEPT_DATA ) {
-					$data = $this->handler->parse_body( $this->get_raw_data() );
+					$raw_data     = $this->get_raw_data();
+					$content_type = $this->headers['CONTENT_TYPE'] ?? '';
+					// PHP leaves the raw body of a multipart request empty. It must not look like an empty update.
+					if ( '' === $raw_data && is_string( $content_type ) && 0 === stripos( $content_type, 'multipart/form-data' ) ) {
+						return new WP_Error( 'dianxiaomi_api_invalid_json', __( 'Invalid JSON', 'dianxiaomi' ), array( 'status' => 400 ) );
+					}
+					$data = $this->handler->parse_body( $raw_data );
 					if ( is_wp_error( $data ) ) {
 						return $data;
 					}

@@ -140,6 +140,20 @@ class ApiServerRegressionTest extends TestCase {
 		}
 	}
 
+	/** PHP parses a multipart body itself and leaves the raw body empty. */
+	public function test_multipart_shipment_is_rejected_instead_of_ignored(): void {
+		$order                     = $this->create_order();
+		$this->orders              = array( $order );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_SERVER['CONTENT_TYPE']   = 'multipart/form-data; boundary=dxm';
+		$_POST                     = array( 'tracking_provider' => 'dhl', 'tracking_number' => 'MULTI1' );
+
+		$data = json_decode( $this->serve( '/orders/' . $order->get_id() . '/ship' ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( 400, http_response_code() );
+		$this->assertSame( 'dianxiaomi_api_invalid_json', $data['errors'][0]['code'] );
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
