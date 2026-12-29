@@ -82,6 +82,41 @@ class LifecycleRegressionTest extends TestCase {
 	}
 
 	/**
+	 * Many WooCommerce extensions ship the same is_woocommerce_active() helper. The plugin still needs its own functions.
+	 */
+	public function test_tracking_is_displayed_when_another_plugin_defines_the_woocommerce_helper(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'dhl', 'LIFECYCLE-1' );
+		$order->delete_meta_data( '_dianxiaomi_tracking_provider_name' );
+		$order->save();
+		$this->change_option( 'dianxiaomi_option_name', array( 'plugin' => 'dianxiaomi' ) );
+
+		try {
+			$output = $this->boot(
+				'function is_woocommerce_active() { return true; }',
+				'do_action( "woocommerce_view_order", ' . $order->get_id() . ' ); echo "done";'
+			);
+		} finally {
+			$order->delete( true );
+		}
+
+		$this->assertStringContainsString( 'LIFECYCLE-1', $output );
+		$this->assertStringEndsWith( 'done', $output );
+	}
+
+	/**
+	 * That helper may test the WooCommerce class, which does not exist yet when this plugin loads.
+	 */
+	public function test_plugin_loads_when_the_foreign_woocommerce_helper_answers_too_early(): void {
+		$output = $this->boot(
+			'function is_woocommerce_active() { return class_exists( "WooCommerce", false ); }',
+			'echo class_exists( "Dianxiaomi", false ) ? "loaded" : "not loaded";'
+		);
+
+		$this->assertSame( 'loaded', $output );
+	}
+
+	/**
 	 * Store rules built while the plugin was inactive.
 	 */
 	private function store_rules_without_the_api(): void {

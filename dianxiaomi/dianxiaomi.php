@@ -41,11 +41,9 @@ define( 'DIANXIAOMI_PATH', plugin_dir_path( DIANXIAOMI_FILE ) );
 define( 'DIANXIAOMI_URL', plugin_dir_url( DIANXIAOMI_FILE ) );
 
 /**
- * Include required functions if they are not already defined.
+ * Include the plugin functions. Each one is declared only when it is missing.
  */
-if ( ! function_exists( 'is_woocommerce_active' ) ) {
-	require_once 'dianxiaomi-functions.php';
-}
+require_once __DIR__ . '/dianxiaomi-functions.php';
 
 /**
  * Declare compatibility with WooCommerce HPOS before WooCommerce initializes.
@@ -61,7 +59,8 @@ function before_woocommerce_hpos(): void {
 /**
  * Check if WooCommerce is active and initialize the plugin.
  */
-if ( is_woocommerce_active() ) {
+// Other extensions declare is_woocommerce_active() too, sometimes with a test that fails before WooCommerce loads.
+if ( Dianxiaomi_Dependencies::woocommerce_active_check() ) {
 	/**
 	 * Load required interfaces and classes.
 	 */
