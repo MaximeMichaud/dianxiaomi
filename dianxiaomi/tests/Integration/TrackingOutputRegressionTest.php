@@ -33,12 +33,6 @@ class TrackingOutputRegressionTest extends TestCase {
 		$plugin->plugin           = 'dianxiaomi';
 		$plugin->use_track_button = true;
 		$plugin->custom_domain    = 'https://track.example.com/?num=';
-
-		// Tests that restore a hook snapshot can drop the hooks of the mailer singleton.
-		$details = array( WC()->mailer(), 'order_details' );
-		if ( false === has_action( 'woocommerce_email_order_details', $details ) ) {
-			add_action( 'woocommerce_email_order_details', $details, 10, 4 );
-		}
 	}
 
 	protected function tear_down(): void {

@@ -24,6 +24,8 @@ abstract class TestCase extends PolyfillTestCase {
 	 */
 	protected function set_up(): void {
 		parent::set_up();
+		// The mailer hooks itself once. Create it before a test takes a hook snapshot, or restoring that snapshot removes its hooks for good.
+		WC()->mailer();
 	}
 
 	/**
