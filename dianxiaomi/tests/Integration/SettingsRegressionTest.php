@@ -249,6 +249,26 @@ class SettingsRegressionTest extends TestCase {
 		}
 	}
 
+	/**
+	 * An import running in the admin passes through sanitize() with an explicit value.
+	 */
+	public function test_disabled_track_button_stays_disabled_on_update(): void {
+		$this->store_before_admin( array( 'plugin' => 'dianxiaomi' ) );
+		foreach ( array( false, '', '0', 0 ) as $disabled ) {
+			update_option(
+				self::OPTION,
+				array(
+					'plugin'           => 'dianxiaomi',
+					'use_track_button' => $disabled,
+				)
+			);
+			$this->assertFalse( $this->load_plugin()->use_track_button, var_export( $disabled, true ) );
+			$this->remove_hooks( $this->loaded_plugin );
+		}
+		$this->submit_form( array( 'use_track_button' => 'on' ) );
+		$this->assertTrue( $this->load_plugin()->use_track_button );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;

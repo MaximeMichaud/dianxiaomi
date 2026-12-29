@@ -238,7 +238,7 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 			$new_input['excluded_products'] = array_filter( array_map( static fn( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, $input['excluded_products'] ) );
 		}
 
-		if ( isset( $input['use_track_button'] ) ) {
+		if ( ! empty( $input['use_track_button'] ) ) {
 			$new_input['use_track_button'] = true;
 		}
 
