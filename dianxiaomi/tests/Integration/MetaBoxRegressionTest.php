@@ -204,6 +204,76 @@ class MetaBoxRegressionTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/data-placeholder="[^"]+"/', $select[1] );
 	}
 
+	/** @dataProvider storage_modes */
+	public function test_saving_an_open_page_keeps_tracking_the_api_wrote_meanwhile( bool $hpos ): void {
+		$order_id = $this->create_tracked_order( $hpos );
+		$form     = $this->open_box( $order_id, $hpos );
+		$this->ship(
+			$order_id,
+			array(
+				'tracking_provider'    => 'postnl',
+				'tracking_number'      => 'API-1',
+				'tracking_postal_code' => '1012',
+			)
+		);
+		$shipped = $this->tracking( $order_id );
+		$this->assertSame( 'API-1', $shipped['number'] );
+
+		$this->submit( $order_id, $hpos, $form );
+		$this->assertSame( $shipped, $this->tracking( $order_id ) );
+	}
+
+	/** @dataProvider storage_modes */
+	public function test_saving_a_note_field_keeps_the_carrier_a_colleague_changed( bool $hpos ): void {
+		$order_id = $this->create_tracked_order( $hpos, array( 'provider' => 'ups', 'provider_name' => 'UPS', 'number' => '1Z' ) );
+		$form     = $this->open_box( $order_id, $hpos );
+		$this->submit( $order_id, $hpos, $this->choose_carrier( $this->open_box( $order_id, $hpos ), 'postnl' ) );
+
+		$form['dianxiaomi_tracking_number'] = '3S-NEW';
+		$this->submit( $order_id, $hpos, $form );
+
+		$tracking = $this->tracking( $order_id );
+		$this->assertSame( '3S-NEW', $tracking['number'] );
+		$this->assertSame( 'postnl', $tracking['provider'] );
+		$this->assertSame( 'PostNL Domestic', $tracking['provider_name'] );
+		$this->assertSame( 'tracking_postal_code', $tracking['required_fields'] );
+	}
+
+	/** @dataProvider storage_modes */
+	public function test_saving_an_untouched_box_rewrites_no_tracking_value( bool $hpos ): void {
+		$stored = array(
+			'destination_country' => '中国 & "HK"',
+			'number'              => "A1\nA2 <b>%20",
+			'provider'            => "J&T \"Express\" <i>'x'",
+			'provider_name'       => "J&T \"Express\" <i>'x'",
+			'required_fields'     => '',
+			// Noon, as an external system may send it.
+			'shipdate'            => '1717243200',
+		);
+		$order_id = $this->create_tracked_order( $hpos, $stored );
+		$this->submit( $order_id, $hpos, $this->open_box( $order_id, $hpos ) );
+		$this->assertSame( $stored, $this->tracking( $order_id ) );
+	}
+
+	/** @dataProvider storage_modes */
+	public function test_changed_and_emptied_fields_are_saved( bool $hpos ): void {
+		$order_id = $this->create_tracked_order( $hpos );
+		$form     = $this->choose_carrier( $this->open_box( $order_id, $hpos ), 'deutsch-post' );
+		$form['dianxiaomi_tracking_number']   = 'DP1';
+		$form['dianxiaomi_tracking_shipdate'] = '2026-10-25';
+		$this->submit( $order_id, $hpos, $form );
+
+		$tracking = $this->tracking( $order_id );
+		$this->assertSame( array( 'deutsch-post', 'DP1', 'tracking_ship_date' ), array( $tracking['provider'], $tracking['number'], $tracking['required_fields'] ) );
+		$this->assertSame( '2026-10-25', wp_date( 'Y-m-d', (int) $tracking['shipdate'] ) );
+
+		$form = $this->choose_carrier( $this->open_box( $order_id, $hpos ), '' );
+		$form['dianxiaomi_tracking_number']   = '';
+		$form['dianxiaomi_tracking_shipdate'] = '';
+		$this->submit( $order_id, $hpos, $form );
+		$this->assertSame( array(), array_filter( $this->tracking( $order_id ) ) );
+	}
+
 	/**
 	 * WooCommerce serves its HPOS order page under admin_page_wc-orders when the role cannot edit other users' orders.
 	 */

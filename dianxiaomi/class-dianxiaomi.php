@@ -218,7 +218,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 		echo '<p class="form-field"><label for="dianxiaomi_tracking_provider">' . esc_html__( 'Carrier:', 'wc_dianxiaomi' ) . '</label><br/><select id="dianxiaomi_tracking_provider" name="dianxiaomi_tracking_provider" class="wc-enhanced-select" style="width:100%" data-placeholder="' . esc_attr__( 'Select a carrier', 'wc_dianxiaomi' ) . '" data-allow_clear="true"><option value=""></option></select>';
 		echo '<br><a href="options-general.php?page=dianxiaomi-setting-admin">' . esc_html__( 'Update carrier list', 'wc_dianxiaomi' ) . '</a>';
 		$provider_value = is_string( $selected_provider ) ? $selected_provider : '';
-		echo '<input type="hidden" id="dianxiaomi_tracking_provider_hidden" value="' . esc_attr( $provider_value ) . '"/>';
+		echo '<input type="hidden" id="dianxiaomi_tracking_provider_hidden" value="' . esc_attr( $provider_value ) . '" name="dianxiaomi_original[dianxiaomi_tracking_provider]"/>';
 		$couriers_json = wp_json_encode( $this->couriers );
 		echo '<input type="hidden" id="dianxiaomi_couriers_selected" value="' . esc_attr( $couriers_json !== false ? $couriers_json : '[]' ) . '"/>';
 
@@ -233,32 +233,25 @@ final class Dianxiaomi implements Subscriber_Interface {
 			$field_description = isset( $field['description'] ) && is_string( $field['description'] ) ? $field['description'] : '';
 			$field_class       = isset( $field['class'] ) && is_string( $field['class'] ) ? $field['class'] : '';
 
+			$meta_value = $order->get_meta( '_' . $field_id, true );
 			if ( $field_type === 'date' ) {
-				$date       = $order->get_meta( '_' . $field_id, true );
-				$date_value = is_numeric( $date ) ? (int) $date : null;
-				woocommerce_wp_text_input(
-					array(
-						'id'          => $field_id,
-						'label'       => esc_html( $field_label ),
-						'placeholder' => $field_placeholder,
-						'description' => $field_description,
-						'class'       => $field_class,
-						'value'       => $date_value ? dianxiaomi_wpdate( 'Y-m-d', $date_value ) : '',
-					)
-				);
+				$date_value = is_numeric( $meta_value ) ? (int) $meta_value : null;
+				$value      = $date_value ? dianxiaomi_wpdate( 'Y-m-d', $date_value ) : '';
 			} else {
-				$meta_value = $order->get_meta( '_' . $field_id, true );
-				woocommerce_wp_text_input(
-					array(
-						'id'          => $field_id,
-						'label'       => esc_html( $field_label ),
-						'placeholder' => $field_placeholder,
-						'description' => $field_description,
-						'class'       => $field_class,
-						'value'       => is_string( $meta_value ) ? $meta_value : '',
-					)
-				);
+				// The browser drops line breaks from a text input. Remove them here so both copies match on save.
+				$value = is_string( $meta_value ) ? str_replace( array( "\r", "\n" ), '', $meta_value ) : '';
 			}
+			woocommerce_wp_text_input(
+				array(
+					'id'          => $field_id,
+					'label'       => esc_html( $field_label ),
+					'placeholder' => $field_placeholder,
+					'description' => $field_description,
+					'class'       => $field_class,
+					'value'       => $value,
+				)
+			);
+			echo '<input type="hidden" name="dianxiaomi_original[' . esc_attr( $field_id ) . ']" value="' . esc_attr( $value ) . '"/>';
 		}
 		echo '</div>'; // End of dianxiaomi_wrapper
 	}
@@ -287,10 +280,22 @@ final class Dianxiaomi implements Subscriber_Interface {
 		}
 
 		if ( isset( $_POST['dianxiaomi_tracking_number'] ) ) {
+			// Values shown when the page was opened. A field left alone keeps what the API or a colleague stored since then.
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared, never stored.
+			$original_raw = isset( $_POST['dianxiaomi_original'] ) ? wp_unslash( $_POST['dianxiaomi_original'] ) : array();
+			$original     = is_array( $original_raw ) ? $original_raw : array();
+			$changed      = false;
+
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized on next line.
 			$provider_raw      = isset( $_POST['dianxiaomi_tracking_provider'] ) ? wp_unslash( $_POST['dianxiaomi_tracking_provider'] ) : '';
 			$tracking_provider = is_string( $provider_raw ) ? sanitize_text_field( $provider_raw ) : '';
-			$order->update_meta_data( '_dianxiaomi_tracking_provider', $tracking_provider );
+			$original_provider = $original['dianxiaomi_tracking_provider'] ?? null;
+			$provider_changed  = $original_provider !== $provider_raw;
+			$provider_stale    = ! $provider_changed && $order->get_meta( '_dianxiaomi_tracking_provider' ) !== $original_provider;
+			if ( $provider_changed ) {
+				$order->update_meta_data( '_dianxiaomi_tracking_provider', $tracking_provider );
+				$changed = true;
+			}
 
 			foreach ( $this->dianxiaomi_fields as $field ) {
 				if ( ! is_array( $field ) ) {
@@ -301,8 +306,16 @@ final class Dianxiaomi implements Subscriber_Interface {
 				if ( $field_id === '' ) {
 					continue;
 				}
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized on next line.
-				$raw_value   = isset( $_POST[ $field_id ] ) ? wp_unslash( $_POST[ $field_id ] ) : '';
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
+				$raw_value = isset( $_POST[ $field_id ] ) ? wp_unslash( $_POST[ $field_id ] ) : '';
+				$untouched = ( $original[ $field_id ] ?? null ) === $raw_value;
+				// The name and the required fields describe the submitted carrier, so they follow it.
+				if ( in_array( $field_id, array( 'dianxiaomi_tracking_provider_name', 'dianxiaomi_tracking_required_fields' ), true ) ) {
+					$untouched = ! $provider_changed && ( $provider_stale || $untouched );
+				}
+				if ( $untouched ) {
+					continue;
+				}
 				$field_value = is_string( $raw_value ) ? sanitize_text_field( $raw_value ) : '';
 				if ( $field_type === 'date' ) {
 					// Midnight in the site timezone, so the admin date field round-trips.
@@ -310,10 +323,13 @@ final class Dianxiaomi implements Subscriber_Interface {
 					$field_value = $parsed instanceof \DateTimeImmutable ? (string) $parsed->getTimestamp() : '';
 				}
 				$order->update_meta_data( '_' . $field_id, sanitize_text_field( $field_value ) );
+				$changed = true;
 			}
 
-			// HPOS: save all meta changes at once (more efficient).
-			$order->save();
+			if ( $changed ) {
+				// HPOS: save all meta changes at once (more efficient).
+				$order->save();
+			}
 		}
 	}
 
