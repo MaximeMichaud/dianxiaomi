@@ -271,4 +271,37 @@ class OrderReadRegressionTest extends TestCase {
 		update_option( 'woocommerce_price_num_decimals', '0' );
 		$this->assertSame( '13.46', $this->request( '/orders/' . $order->get_id() )['order']['total'] );
 	}
+
+	/**
+	 * WooCommerce reports product 0 once the product is deleted. The exclusion setting still names it.
+	 *
+	 * @dataProvider storage_modes
+	 */
+	public function test_excluded_product_stays_excluded_after_its_deletion( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$kept            = $this->create_product( array( 'regular_price' => '10' ) );
+		$this->cleanup[] = $kept;
+		$gift            = $this->create_product( array( 'regular_price' => '4' ) );
+		$gone            = $this->create_product( array( 'regular_price' => '3' ) );
+		$order           = new \WC_Order();
+		$order->set_status( 'on-hold' );
+		$order->add_product( $kept, 2 );
+		$order->add_product( $gift, 1 );
+		$order->add_product( $gone, 1 );
+		$order->save();
+		$this->cleanup[] = $order;
+		update_option( 'dianxiaomi_option_name', array( 'excluded_products' => array( $gift->get_id() ) ) );
+
+		$path   = '/orders/' . $order->get_id();
+		$before = $this->request( $path )['order'];
+		$this->assertCount( 2, $before['line_items'] );
+		$gift->delete( true );
+		$gone->delete( true );
+		wp_cache_flush();
+
+		$after = $this->request( $path )['order'];
+		$this->assertSame( array_column( $before['line_items'], 'id' ), array_column( $after['line_items'], 'id' ) );
+		$this->assertSame( 3, $after['total_line_items_quantity'] );
+		$this->assertSame( '23.00', $after['subtotal'] );
+	}
 }

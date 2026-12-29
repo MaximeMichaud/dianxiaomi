@@ -255,7 +255,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			if ( ! $item instanceof WC_Order_Item_Product ) {
 				continue;
 			}
-			if ( in_array( $item->get_product_id(), $excluded_product_ids, true ) ) {
+			if ( $this->is_excluded_item( $item, $excluded_product_ids ) ) {
 				continue;
 			}
 			$product      = $item->get_product();
@@ -787,6 +787,25 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 	}
 
 	/**
+	 * Whether the settings exclude the product of an order line.
+	 *
+	 * @param WC_Order_Item_Product $item                 Order line.
+	 * @param int[]                 $excluded_product_ids Excluded product IDs.
+	 */
+	private function is_excluded_item( WC_Order_Item_Product $item, array $excluded_product_ids ): bool {
+		if ( array() === $excluded_product_ids ) {
+			return false;
+		}
+		$product_id = $item->get_product_id();
+		if ( 0 === $product_id ) {
+			// WooCommerce reports 0 for a deleted product. The stored line still has its ID.
+			$stored_id  = wc_get_order_item_meta( $item->get_id(), '_product_id' );
+			$product_id = is_numeric( $stored_id ) ? (int) $stored_id : 0;
+		}
+		return in_array( $product_id, $excluded_product_ids, true );
+	}
+
+	/**
 	 * Helper method to get the order subtotal.
 	 *
 	 * @since 2.1
@@ -805,7 +824,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		$subtotal = 0.0;
 		foreach ( $order->get_items() as $item ) {
 			if ( $item instanceof WC_Order_Item_Product ) {
-				if ( in_array( $item->get_product_id(), $excluded_product_ids, true ) ) {
+				if ( $this->is_excluded_item( $item, $excluded_product_ids ) ) {
 					continue;
 				}
 				$subtotal += (float) $item->get_subtotal();
