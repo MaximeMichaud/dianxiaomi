@@ -76,18 +76,22 @@ var dianxiaomi_woocommerce_tracking_onload = function () {
 	function fill_meta_box(couriers_selected) {
 		var response = get_couriers();
 		var couriers = [];
+		var selected_provider = jQuery('#dianxiaomi_tracking_provider_hidden').val();
+		var find_selected_provider = false;
 		jQuery.each(response, function (index, courier) {
-			if (couriers_selected.indexOf(courier.slug) != -1) {
+			// Keep the carrier of this order even when it is not in the settings selection.
+			if (couriers_selected.indexOf(courier.slug) != -1 || courier.slug === selected_provider) {
 				couriers.push(courier);
+			}
+			if (courier.slug === selected_provider) {
+				find_selected_provider = true;
 			}
 		});
 
-		var selected_provider = jQuery('#dianxiaomi_tracking_provider_hidden').val();
-		var find_selected_provider = couriers_selected.indexOf(selected_provider) != -1;
 		if (!find_selected_provider && selected_provider) {
 			couriers.push({
 				slug: selected_provider,
-				name: jQuery("#dianxiaomi_tracking_provider_name").val(),
+				name: jQuery("#dianxiaomi_tracking_provider_name").val() || selected_provider,
 				required_fields: jQuery("#dianxiaomi_tracking_required_fields").val()
 			});
 		}

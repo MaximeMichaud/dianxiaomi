@@ -111,3 +111,17 @@ test( 'a carrier stored by the API is written as text in the selector', () => {
 	assert.deepStrictEqual( box.options, [ [ provider, name ], [ 'ups', 'UPS' ] ] );
 	assert.strictEqual( box.values[ SELECT ], provider );
 } );
+
+test( 'a carrier missing from the settings and without a stored name stays readable', () => {
+	assert.deepStrictEqual( openBox( { configured: [ 'ups' ], provider: 'YunExpress' } ).options, [ [ 'ups', 'UPS' ], [ 'YunExpress', 'YunExpress' ] ] );
+
+	const box = openBox( { configured: [ 'ups' ], provider: 'b2ceurope' } );
+	assert.deepStrictEqual( box.options, [ [ 'b2ceurope', 'B2C Europe' ], [ 'ups', 'UPS' ] ] );
+	assert.ok( box.visible.has( '#dianxiaomi_tracking_postal' ), 'the required postal code stayed hidden' );
+} );
+
+test( 'a configured carrier that left the catalog is still offered for its order', () => {
+	const box = openBox( { configured: [ 'ups', 'old-carrier' ], provider: 'old-carrier', name: 'Old Carrier' } );
+	assert.deepStrictEqual( box.options, [ [ 'old-carrier', 'Old Carrier' ], [ 'ups', 'UPS' ] ] );
+	assert.strictEqual( box.values[ SELECT ], 'old-carrier' );
+} );
