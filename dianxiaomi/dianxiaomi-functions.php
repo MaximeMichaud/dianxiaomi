@@ -82,7 +82,9 @@ if ( ! function_exists( 'dianxiaomi_wpdate' ) ) {
 	 * @return string Formatted date string.
 	 */
 	function dianxiaomi_wpdate( string $format, ?int $timestamp = null ): string {
-		$result = wp_date( $format, $timestamp );
+		// Releases before 1.6.2 stored ship dates as midnight UTC. Midnight in the site timezone only falls there when both agree.
+		$timezone = null !== $timestamp && 0 === $timestamp % DAY_IN_SECONDS ? new DateTimeZone( 'UTC' ) : null;
+		$result   = wp_date( $format, $timestamp, $timezone );
 		return false !== $result ? $result : '';
 	}
 }

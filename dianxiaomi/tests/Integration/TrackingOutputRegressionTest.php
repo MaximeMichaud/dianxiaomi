@@ -195,4 +195,31 @@ class TrackingOutputRegressionTest extends TestCase {
 		$this->assertStringContainsString( '12345', $content );
 		$this->assertStringNotContainsString( '1ZOTHERCUSTOMER', $content );
 	}
+
+	/**
+	 * Releases before 1.6.2 stored the ship date as midnight UTC.
+	 */
+	public function test_ship_dates_saved_as_utc_midnight_keep_their_day_west_of_utc(): void {
+		$timezone = get_option( 'timezone_string' );
+		update_option( 'timezone_string', 'America/Toronto' );
+		try {
+			$order = $this->create_order();
+			$this->set_tracking_info( $order, 'deutsch-post', 'DE1', 'Deutsche Post' );
+			$order->update_meta_data( '_dianxiaomi_tracking_shipdate', (string) strtotime( '2025-12-01' ) );
+			$order->update_meta_data( '_dianxiaomi_tracking_required_fields', 'tracking_ship_date' );
+			$order->save();
+
+			$page = $this->order_page( $order );
+			ob_start();
+			$this->get_plugin()->meta_box( $order );
+			$meta_box = (string) ob_get_clean();
+			$site_day = dianxiaomi_wpdate( 'Y-m-d H:i', ( new \DateTimeImmutable( '2025-12-01', wp_timezone() ) )->getTimestamp() );
+		} finally {
+			update_option( 'timezone_string', $timezone );
+		}
+
+		$this->assertStringContainsString( '(Monday 1st December 2025)', $page );
+		$this->assertStringContainsString( 'value="2025-12-01"', $meta_box );
+		$this->assertSame( '2025-12-01 00:00', $site_day );
+	}
 }
