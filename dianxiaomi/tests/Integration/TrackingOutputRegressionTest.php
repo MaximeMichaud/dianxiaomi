@@ -151,4 +151,26 @@ class TrackingOutputRegressionTest extends TestCase {
 
 		$this->assertMatchesRegularExpression( '/^Tracking number is 1ZLINE$/m', $this->completed_email( $order, 'plain' ) );
 	}
+
+	public function test_plain_text_email_survives_a_less_than_sign_in_the_message(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', '1ZLESS', 'UPS' );
+		$settings = new \Dianxiaomi_Settings();
+		update_option(
+			'dianxiaomi_option_name',
+			$settings->sanitize(
+				array(
+					'plugin'          => 'dianxiaomi',
+					'track_message_1' => 'Delivered in <5 days via ',
+					'track_message_2' => 'Tracking number is ',
+				)
+			)
+		);
+
+		$email = $this->completed_email( $order, 'plain' );
+
+		$this->assertStringContainsString( 'Delivered in <5 days via UPS', $email );
+		$this->assertStringContainsString( 'Tracking number is 1ZLESS', $email );
+		$this->assertStringContainsStringIgnoringCase( 'Order #' . $order->get_order_number(), $email );
+	}
 }

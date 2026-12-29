@@ -546,8 +546,10 @@ final class Dianxiaomi implements Subscriber_Interface {
 
 		if ( $plain_text ) {
 			$text = $track_message_1 . $dianxiaomi_tracking_provider_name . "\n" . $track_message_2 . $dianxiaomi_tracking_number . $required_fields_msg . "\n";
-			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text email body; strip markup without introducing HTML entities.
-			echo wp_strip_all_tags( html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) ) . "\n\n";
+			$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
+			// WooCommerce strips tags from the whole body before it decodes entities. A bare "<" would take the following text with it.
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text email body; markup is stripped above.
+			echo str_replace( '<', '&lt;', $text ) . "\n\n";
 			return;
 		}
 
