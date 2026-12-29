@@ -107,6 +107,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 			'add_meta_boxes'                   => 'add_meta_box',
 			'woocommerce_process_shop_order_meta' => array( 'save_meta_box', 0, 2 ),
 			'plugins_loaded'                   => 'load_plugin_textdomain',
+			'wp_loaded'                        => array( 'restore_rewrite_rules', 20 ),
 			'woocommerce_view_order'           => 'display_tracking_info',
 			'woocommerce_email_before_order_table' => array( 'email_display', 10, 3 ),
 			'show_user_profile'                    => 'add_api_key_field',
@@ -132,6 +133,35 @@ final class Dianxiaomi implements Subscriber_Interface {
 	 */
 	public function load_plugin_textdomain(): void {
 		load_plugin_textdomain( 'dianxiaomi', false, dirname( plugin_basename( __FILE__ ) ) . '/languages/' );
+	}
+
+	/**
+	 * Rebuild the stored rewrite rules when they do not have the API routes yet.
+	 *
+	 * WordPress does not rebuild them on activation, on any site of a network, or after an update. The API would answer 404.
+	 */
+	public function restore_rewrite_rules(): void {
+		global $wp_rewrite;
+
+		// WP-CLI can skip the theme or other plugins, whose rules would then be lost.
+		if ( ! $wp_rewrite instanceof WP_Rewrite || wp_installing() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return;
+		}
+
+		$routes = array_filter( $wp_rewrite->extra_rules_top, static fn( mixed $query ): bool => is_string( $query ) && str_contains( $query, 'dianxiaomi-api-route=' ) );
+		$rules  = get_option( 'rewrite_rules' );
+		// Without stored rules, permalinks are plain or WordPress is about to rebuild them.
+		if ( ! is_array( $rules ) || array() === $rules || array() === array_diff_key( $routes, $rules ) || false !== get_transient( 'dianxiaomi_rewrite_rules_blocked' ) ) {
+			return;
+		}
+
+		flush_rewrite_rules( false );
+
+		// Another plugin can strip the routes. Do not rebuild everything on each request.
+		$rebuilt = get_option( 'rewrite_rules' );
+		if ( ! is_array( $rebuilt ) || array() !== array_diff_key( $routes, $rebuilt ) ) {
+			set_transient( 'dianxiaomi_rewrite_rules_blocked', 1, DAY_IN_SECONDS );
+		}
 	}
 
 	/**

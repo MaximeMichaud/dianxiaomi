@@ -1,0 +1,124 @@
+<?php
+/**
+ * Regression tests for the plugin lifecycle and for sites running other plugins.
+ *
+ * @package Dianxiaomi\Tests\Integration
+ */
+
+declare(strict_types=1);
+
+namespace Dianxiaomi\Tests\Integration;
+
+/**
+ * Each case boots WordPress in its own process, because the defects happen while plugins load.
+ */
+class LifecycleRegressionTest extends TestCase {
+
+	/**
+	 * Options changed by a test, with their original values.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $saved_options = array();
+
+	/**
+	 * Restore the options changed by the test.
+	 */
+	protected function tear_down(): void {
+		foreach ( $this->saved_options as $name => $value ) {
+			if ( false === $value ) {
+				delete_option( $name );
+			} else {
+				update_option( $name, $value );
+			}
+		}
+		$this->saved_options = array();
+		delete_transient( 'dianxiaomi_rewrite_rules_blocked' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Activating the plugin does not rebuild the stored rewrite rules. The next API call must still be answered.
+	 */
+	public function test_api_answers_when_the_stored_rewrite_rules_predate_the_plugin(): void {
+		$this->store_rules_without_the_api();
+
+		$output = $this->boot( '$_SERVER["REQUEST_URI"] = "/dianxiaomi-api/v1/";', 'wp(); echo "not handled by the API";' );
+
+		$this->assertStringContainsString( '"wc_version"', $output );
+		$this->assertStringNotContainsString( 'not handled by the API', $output );
+	}
+
+	/**
+	 * Rebuilding must keep the rules of the other plugins.
+	 */
+	public function test_restored_rewrite_rules_keep_the_rules_of_other_plugins(): void {
+		$this->store_rules_without_the_api();
+
+		$output = $this->boot(
+			'',
+			'$rules = get_option( "rewrite_rules" );
+			foreach ( array( "^dianxiaomi-api\/v1/?$", "^wp-json/?$", "^wc-auth/v([1]{1})/(.*)?" ) as $rule ) { echo isset( $rules[ $rule ] ) ? "found " : "missing "; }'
+		);
+
+		$this->assertStringEndsWith( 'found found found', trim( $output ) );
+	}
+
+	/**
+	 * A site that strips the rules must not rebuild them on every request.
+	 */
+	public function test_stripped_rewrite_rules_are_not_rebuilt_on_every_request(): void {
+		$this->store_rules_without_the_api();
+		$load = '$GLOBALS["wp_filter"]["rewrite_rules_array"][10][] = array(
+			"function"      => static function ( $rules ) {
+				echo "rebuilt ";
+				return array_filter( $rules, static fn( $query ) => ! str_contains( $query, "dianxiaomi-api-route" ) );
+			},
+			"accepted_args" => 1,
+		);';
+
+		$this->assertSame( 'rebuilt done', $this->boot( $load, 'echo "done";' ) );
+		$this->assertSame( 'done', $this->boot( $load, 'echo "done";' ) );
+	}
+
+	/**
+	 * Store rules built while the plugin was inactive.
+	 */
+	private function store_rules_without_the_api(): void {
+		$this->change_option( 'permalink_structure', '/%postname%/' );
+		$this->change_option( 'rewrite_rules', '' );
+		$this->boot( '', 'flush_rewrite_rules( false );' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'rewrite_rules', 'options' );
+
+		$rules = array_filter( get_option( 'rewrite_rules' ), static fn( string $query ): bool => ! str_contains( $query, 'dianxiaomi-api' ) );
+		$this->assertNotEmpty( $rules );
+		update_option( 'rewrite_rules', $rules );
+	}
+
+	/**
+	 * Change an option until the end of the test.
+	 *
+	 * @param string $name  Option name.
+	 * @param mixed  $value Temporary value.
+	 */
+	private function change_option( string $name, mixed $value ): void {
+		$this->saved_options[ $name ] = get_option( $name );
+		update_option( $name, $value );
+	}
+
+	/**
+	 * Boot WordPress with its active plugins in a new process.
+	 *
+	 * @param string $before Code run before WordPress loads.
+	 * @param string $after  Code run once WordPress is loaded.
+	 *
+	 * @return string Everything the process printed.
+	 */
+	private function boot( string $before, string $after ): string {
+		$code   = 'error_reporting( E_ALL ); ' . $before . ' require ' . var_export( ABSPATH . 'wp-load.php', true ) . '; ' . $after;
+		$output = array();
+		exec( escapeshellarg( PHP_BINARY ) . ' -d display_errors=1 -d log_errors=0 -r ' . escapeshellarg( $code ) . ' 2>&1', $output );
+		return implode( "\n", $output );
+	}
+}
