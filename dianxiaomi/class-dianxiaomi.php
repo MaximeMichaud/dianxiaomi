@@ -655,6 +655,10 @@ final class Dianxiaomi implements Subscriber_Interface {
 	 * @access public
 	 */
 	public function email_display( WC_Order $order, bool $sent_to_admin = false, bool $plain_text = false ): void {
+		// WooCommerce 10.7 gives its sample order the ID 12345, which can belong to a real order.
+		if ( (bool) apply_filters( 'woocommerce_is_email_preview', false ) ) {
+			return;
+		}
 		$this->display_tracking_info( $order->get_id(), true, $plain_text );
 	}
 

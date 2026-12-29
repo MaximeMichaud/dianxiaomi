@@ -173,4 +173,26 @@ class TrackingOutputRegressionTest extends TestCase {
 		$this->assertStringContainsString( 'Tracking number is 1ZLESS', $email );
 		$this->assertStringContainsStringIgnoringCase( 'Order #' . $order->get_order_number(), $email );
 	}
+
+	/**
+	 * WooCommerce 10.7 gives its sample order the ID 12345, which can belong to a real order.
+	 */
+	public function test_email_preview_does_not_show_the_tracking_of_a_real_order(): void {
+		global $wpdb;
+		$order = wc_get_order( 12345 );
+		if ( ! $order instanceof \WC_Order ) {
+			// phpcs:ignore WordPress.DB -- Test fixture.
+			$wpdb->query( "ALTER TABLE {$wpdb->posts} AUTO_INCREMENT = 12345" );
+			$order = $this->create_order();
+		}
+		$this->assertSame( 12345, $order->get_id() );
+		$this->set_tracking_info( $order, 'ups', '1ZOTHERCUSTOMER', 'UPS' );
+
+		$preview = wc_get_container()->get( \Automattic\WooCommerce\Internal\Admin\EmailPreview\EmailPreview::class );
+		$preview->set_email_type( 'WC_Email_Customer_Completed_Order' );
+		$content = $preview->render();
+
+		$this->assertStringContainsString( '12345', $content );
+		$this->assertStringNotContainsString( '1ZOTHERCUSTOMER', $content );
+	}
 }
