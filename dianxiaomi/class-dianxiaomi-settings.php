@@ -210,6 +210,9 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 	public function sanitize( array $input ): array {
 		$new_input = array();
 
+		if ( isset( $input['couriers'] ) && is_array( $input['couriers'] ) ) {
+			$input['couriers'] = implode( ',', array_filter( $input['couriers'], 'is_string' ) );
+		}
 		if ( isset( $input['couriers'] ) && is_string( $input['couriers'] ) ) {
 			$new_input['couriers'] = sanitize_text_field( $input['couriers'] );
 		}

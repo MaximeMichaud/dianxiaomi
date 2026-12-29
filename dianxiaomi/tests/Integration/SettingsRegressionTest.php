@@ -269,6 +269,17 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertTrue( $this->load_plugin()->use_track_button );
 	}
 
+	/**
+	 * The plugin reads couriers as an array too. sanitize() must not erase that format.
+	 */
+	public function test_courier_list_array_survives_an_admin_update(): void {
+		$this->store_before_admin( array( 'couriers' => array( 'ups', 'fedex' ) ) );
+		$options                    = get_option( self::OPTION );
+		$options['track_message_1'] = 'Sent with ';
+		update_option( self::OPTION, $options );
+		$this->assertSame( array( 'ups', 'fedex' ), $this->load_plugin()->couriers );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
