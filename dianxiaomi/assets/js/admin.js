@@ -26,6 +26,11 @@ var dianxiaomi_woocommerce_tracking_onload = function () {
 		jQuery('label[for=' + id + ']').show();
 	}
 
+	// Orders can hold a carrier slug or name written by the API or an import.
+	function escape_html(value) {
+		return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+	}
+
 	function required_field_names(required) {
 		if (jQuery.isArray(required)) {
 			return required;
@@ -95,11 +100,11 @@ var dianxiaomi_woocommerce_tracking_onload = function () {
 			if (!find_selected_provider && courier['slug'] == selected_provider) {
 				str += 'style="display:none;" ';
 			}
-			str += 'value="' + courier['slug'] + '" ';
+			str += 'value="' + escape_html(courier['slug']) + '" ';
 			if (courier['slug'] == selected_provider) {
 				str += 'selected="selected"';
 			}
-			str += '>' + courier['name'] + '</option>';
+			str += '>' + escape_html(courier['name']) + '</option>';
 			jQuery('#dianxiaomi_tracking_provider').append(str);
 		});
 		// Initialize SelectWoo on the dropdown.
