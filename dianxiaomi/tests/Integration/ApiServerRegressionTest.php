@@ -107,6 +107,39 @@ class ApiServerRegressionTest extends TestCase {
 		}
 	}
 
+	/** wp user meta delete, an import or a deleted account never clears the key lookup cache. */
+	public function test_key_removed_outside_the_profile_stops_authenticating(): void {
+		$this->serve( '/orders' );
+		$this->assertSame( 200, http_response_code() );
+
+		delete_user_meta( $this->user->ID, 'dianxiaomi_wp_api_key', $this->key );
+		$data = json_decode( $this->serve( '/orders' ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( 401, http_response_code() );
+		$this->assertArrayNotHasKey( 'orders', $data );
+	}
+
+	public function test_key_moved_to_another_account_follows_that_account(): void {
+		$this->serve( '/orders' );
+		delete_user_meta( $this->user->ID, 'dianxiaomi_wp_api_key', $this->key );
+		$other = wp_insert_user(
+			array(
+				'user_login' => 'api-server-' . wp_generate_uuid4(),
+				'user_pass'  => wp_generate_password( 32 ),
+				'role'       => 'shop_manager',
+			)
+		);
+		$this->assertIsInt( $other );
+		add_user_meta( $other, 'dianxiaomi_wp_api_key', $this->key );
+		try {
+			$this->serve( '/orders' );
+			$this->assertSame( 200, http_response_code() );
+			$this->assertSame( $other, get_current_user_id() );
+		} finally {
+			wp_delete_user( $other );
+		}
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;

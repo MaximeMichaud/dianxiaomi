@@ -114,6 +114,10 @@ final class Dianxiaomi_API_Authentication {
 		global $wpdb;
 		$cache_key = 'dianxiaomi_user_' . md5( $api_key );
 		$user_id   = wp_cache_get( $cache_key );
+		// Only the profile form clears this entry. A persistent cache must not outlive a key removed elsewhere.
+		if ( is_numeric( $user_id ) && ! in_array( $api_key, (array) get_user_meta( (int) $user_id, 'dianxiaomi_wp_api_key', false ), true ) ) {
+			$user_id = false;
+		}
 		if ( false === $user_id ) {
 			$user_id = get_users(
 				array(
