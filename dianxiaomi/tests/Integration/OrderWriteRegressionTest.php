@@ -212,4 +212,28 @@ class OrderWriteRegressionTest extends TestCase {
 		$this->assertStringContainsString( 'nums=1ZFIXED"', $html );
 		$this->assertStringNotContainsString( '75001', $html );
 	}
+
+	/**
+	 * Values pasted into the ERP keep their surrounding spaces. The meta box already removes them.
+	 */
+	#[DataProvider( 'write_routes' )]
+	public function test_spaces_around_tracking_values_do_not_break_the_carrier_or_the_link( string $route, bool $hpos ): void {
+		$id = $this->create_stored_order( $hpos );
+		$this->put( '/orders/' . $id . '/ship', array( 'tracking_postal_code' => ' 75001 ' ) );
+
+		$tracking = $this->put(
+			'/orders/' . $id . $route,
+			array(
+				'status'            => 'completed',
+				'tracking_provider' => ' arrowxl ',
+				'tracking_number'   => " AX1\n",
+			)
+		);
+
+		$this->assertSame( 'arrowxl', $tracking['tracking_provider'] );
+		$this->assertSame( 'AX1', $tracking['tracking_number'] );
+		$html = $this->customer_view( $id );
+		$this->assertStringContainsString( 'shipped via Arrow XL<br/>', $html );
+		$this->assertStringContainsString( 'nums=AX1:75001"', $html );
+	}
 }

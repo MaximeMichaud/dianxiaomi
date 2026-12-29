@@ -332,6 +332,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			if ( is_wp_error( $status ) ) {
 				return $status;
 			}
+			$data = $this->sanitize_tracking( $data );
 			// A status change must not erase tracking that the request did not mention.
 			if ( array_key_exists( 'tracking_provider', $data ) && is_string( $data['tracking_provider'] ) ) {
 				$order->update_meta_data( '_dianxiaomi_tracking_provider', $data['tracking_provider'] );
@@ -412,6 +413,8 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 
 		// An empty ship must not bump date_modified. HPOS rewrites it on every save().
 		$dirty = false;
+
+		$data = $this->sanitize_tracking( $data );
 
 		// Mettre à jour les métadonnées si elles sont fournies
 		if ( isset( $data['tracking_number'] ) && is_int( $data['tracking_number'] ) ) {
@@ -734,6 +737,22 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			return new WP_Error( 'dianxiaomi_api_invalid_order_status', __( 'Invalid order status', 'dianxiaomi' ), array( 'status' => 400 ) );
 		}
 		return $normalized;
+	}
+
+	/**
+	 * Clean the tracking strings of a request like the order meta box does.
+	 *
+	 * @param array<string, mixed> $data Request data.
+	 *
+	 * @return array<string, mixed> Request data with clean tracking strings.
+	 */
+	private function sanitize_tracking( array $data ): array {
+		foreach ( $data as $key => $value ) {
+			if ( is_string( $value ) && str_starts_with( (string) $key, 'tracking_' ) ) {
+				$data[ $key ] = sanitize_text_field( $value );
+			}
+		}
+		return $data;
 	}
 
 	/**
