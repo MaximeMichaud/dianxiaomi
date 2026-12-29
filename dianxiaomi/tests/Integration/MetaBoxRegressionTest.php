@@ -187,6 +187,24 @@ class MetaBoxRegressionTest extends TestCase {
 	}
 
 	/**
+	 * Without an empty choice the browser selects the first carrier, and saving stores it.
+	 */
+	public function test_box_offers_no_carrier_as_the_default_choice(): void {
+		$order_id = $this->create_tracked_order( true );
+		ob_start();
+		try {
+			$this->get_plugin()->meta_box( new \WC_Order( $order_id ) );
+			$html = (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+		$this->assertSame( 1, preg_match( '#<select id="dianxiaomi_tracking_provider"([^>]*)>(.*?)</select>#s', $html, $select ) );
+		$this->assertSame( '<option value=""></option>', $select[2] );
+		$this->assertStringContainsString( 'data-allow_clear="true"', $select[1] );
+		$this->assertMatchesRegularExpression( '/data-placeholder="[^"]+"/', $select[1] );
+	}
+
+	/**
 	 * WooCommerce serves its HPOS order page under admin_page_wc-orders when the role cannot edit other users' orders.
 	 */
 	public function test_carrier_scripts_load_for_a_role_without_the_woocommerce_menu(): void {

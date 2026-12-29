@@ -125,3 +125,25 @@ test( 'a configured carrier that left the catalog is still offered for its order
 	assert.deepStrictEqual( box.options, [ [ 'old-carrier', 'Old Carrier' ], [ 'ups', 'UPS' ] ] );
 	assert.strictEqual( box.values[ SELECT ], 'old-carrier' );
 } );
+
+test( 'clearing the carrier clears its name and required fields', () => {
+	const box = openBox( { configured: [ 'ups', 'b2ceurope' ], provider: 'b2ceurope', name: 'B2C Europe', required: 'tracking_postal_code,tracking_destination_country' } );
+	box.change( SELECT, '' );
+	assert.deepStrictEqual( [ box.values[ NAME ], box.values[ REQUIRED ] ], [ '', '' ] );
+	assert.ok( ! box.visible.has( '#dianxiaomi_tracking_postal' ) );
+
+	box.change( SELECT, 'b2ceurope' );
+	assert.deepStrictEqual( [ box.values[ NAME ], box.values[ REQUIRED ] ], [ 'B2C Europe', 'tracking_postal_code,tracking_destination_country' ] );
+	assert.ok( box.visible.has( '#dianxiaomi_tracking_postal' ) );
+} );
+
+test( 'typing a number selects the carrier only when the store has a single one', () => {
+	const single = openBox( { configured: [ 'ups' ] } );
+	assert.strictEqual( single.values[ SELECT ], '' );
+	single.change( NUMBER, '1Z' );
+	assert.deepStrictEqual( [ single.values[ SELECT ], single.values[ NAME ] ], [ 'ups', 'UPS' ] );
+
+	const several = openBox( { configured: [ 'ups', 'fedex' ] } );
+	several.change( NUMBER, '1Z' );
+	assert.strictEqual( several.values[ SELECT ], '' );
+} );

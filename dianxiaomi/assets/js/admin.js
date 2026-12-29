@@ -68,6 +68,9 @@ var dianxiaomi_woocommerce_tracking_onload = function () {
 					jQuery('#dianxiaomi_tracking_provider_name').val(provider.name);
 					jQuery('#dianxiaomi_tracking_required_fields').val(fields.join());
 				}
+			} else {
+				jQuery('#dianxiaomi_tracking_provider_name').val('');
+				jQuery('#dianxiaomi_tracking_required_fields').val('');
 			}
 		});
 	}
@@ -124,6 +127,13 @@ var dianxiaomi_woocommerce_tracking_onload = function () {
 		});
 		set_dianxiaomi_tracking_provider();
 		jQuery('#dianxiaomi_tracking_provider').trigger('change');
+
+		// A store with a single carrier only has to type the number.
+		jQuery('#dianxiaomi_tracking_number').on('change', function () {
+			if (couriers.length === 1 && jQuery(this).val() && !jQuery('#dianxiaomi_tracking_provider').val()) {
+				jQuery('#dianxiaomi_tracking_provider').val(couriers[0].slug).trigger('change');
+			}
+		});
 	}
 
 	if (jQuery('#dianxiaomi_tracking_provider').length > 0) {
