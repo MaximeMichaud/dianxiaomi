@@ -65,11 +65,11 @@ jQuery(function () {
         }
     }
 
-    jQuery('#track_message_1').on('keyup', function () {
+    jQuery('#track_message_1').on('input', function () {
         set_track_message_demo();
     });
 
-    jQuery('#track_message_2').on('keyup', function () {
+    jQuery('#track_message_2').on('input', function () {
         set_track_message_demo();
     });
 });
