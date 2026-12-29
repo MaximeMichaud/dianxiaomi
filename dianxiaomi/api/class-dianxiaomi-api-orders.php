@@ -619,19 +619,21 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		$order_ids = -1 === $query_args['limit'] && $query_args['page'] > 1 ? array() : wc_get_orders( $query_args );
 
 		// Build a fake WP_Query object for pagination header compatibility.
-		$count_args            = $query_args;
-		$count_args['return']  = 'ids';
-		$count_args['limit']   = -1;
-		$count_args['page']    = 1;
+		// The database counts the orders. Loading every ID exhausts the memory of a large store.
+		$count_args             = $query_args;
+		$count_args['return']   = 'ids';
+		$count_args['limit']    = 1;
+		$count_args['page']     = 1;
+		$count_args['paginate'] = true;
 		unset( $count_args['offset'] );
-		$all_ids = wc_get_orders( $count_args );
+		$count = wc_get_orders( $count_args );
 
 		$query = new WP_Query();
 		$query->set( 'paged', $query_args['page'] );
 		/** @var array<int|WP_Post> $order_ids_array */
 		$order_ids_array    = is_array( $order_ids ) ? $order_ids : array();
 		$query->posts       = $order_ids_array;
-		$query->found_posts = is_array( $all_ids ) ? count( $all_ids ) : 0;
+		$query->found_posts = is_object( $count ) && isset( $count->total ) && is_numeric( $count->total ) ? (int) $count->total : 0;
 		$query->max_num_pages = $query_args['limit'] > 0 ? (int) ceil( $query->found_posts / $query_args['limit'] ) : 1;
 
 		return $query;

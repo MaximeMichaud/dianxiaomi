@@ -304,4 +304,35 @@ class OrderReadRegressionTest extends TestCase {
 		$this->assertSame( 3, $after['total_line_items_quantity'] );
 		$this->assertSame( '23.00', $after['subtotal'] );
 	}
+
+	/**
+	 * @dataProvider storage_modes
+	 */
+	public function test_totals_do_not_load_every_order( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		for ( $i = 0; $i < 4; $i++ ) {
+			$order = new \WC_Order();
+			$order->set_status( 'on-hold' );
+			$order->save();
+			$this->cleanup[] = $order;
+		}
+		$largest = 0;
+		$watch   = static function ( $results ) use ( &$largest ) {
+			$largest = max( $largest, count( is_object( $results ) ? $results->orders : $results ) );
+			return $results;
+		};
+		add_filter( 'woocommerce_order_query', $watch );
+		try {
+			$count = $this->request( '/orders/count', 'filter[limit]=1' );
+			$list  = $this->request( '/orders', 'filter[limit]=1' );
+		} finally {
+			remove_filter( 'woocommerce_order_query', $watch );
+		}
+
+		$this->assertCount( 1, $list['orders'] );
+		$this->assertGreaterThanOrEqual( 4, $count['count'] );
+		$this->assertSame( (string) $count['count'], $this->server->sent_headers['X-WC-Total'] );
+		$this->assertSame( (string) $count['count'], $this->server->sent_headers['X-WC-TotalPages'] );
+		$this->assertSame( 1, $largest, 'A page or a count must not load the ID of every order of the store.' );
+	}
 }
