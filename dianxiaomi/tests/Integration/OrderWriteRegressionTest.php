@@ -144,6 +144,12 @@ class OrderWriteRegressionTest extends TestCase {
 		return $response['order']['trackings'][0];
 	}
 
+	private function customer_view( int $order_id ): string {
+		ob_start();
+		$this->get_plugin()->display_tracking_info( $order_id );
+		return (string) ob_get_clean();
+	}
+
 	/**
 	 * The completed email is the message that tells the customer how to follow the parcel.
 	 */
@@ -174,5 +180,36 @@ class OrderWriteRegressionTest extends TestCase {
 		$this->assertCount( 1, $this->mails );
 		$this->assertSame( 'customer@example.org', $this->mails[0]['to'] );
 		$this->assertTrue( str_contains( $this->mails[0]['message'], '1ZEMAIL' ), 'The completed email has no tracking number.' );
+	}
+
+	/**
+	 * A corrected carrier must not keep the extra link values of the previous one.
+	 */
+	#[DataProvider( 'write_routes' )]
+	public function test_changing_the_carrier_replaces_its_required_fields( string $route, bool $hpos ): void {
+		$id = $this->create_stored_order( $hpos );
+		$this->put(
+			'/orders/' . $id . '/ship',
+			array(
+				'status'               => 'completed',
+				'tracking_provider'    => 'arrowxl',
+				'tracking_number'      => 'AX1',
+				'tracking_postal_code' => '75001',
+			)
+		);
+		$this->assertStringContainsString( 'nums=AX1:75001"', $this->customer_view( $id ) );
+
+		$this->put(
+			'/orders/' . $id . $route,
+			array(
+				'status'            => 'completed',
+				'tracking_provider' => 'ups',
+				'tracking_number'   => '1ZFIXED',
+			)
+		);
+
+		$html = $this->customer_view( $id );
+		$this->assertStringContainsString( 'nums=1ZFIXED"', $html );
+		$this->assertStringNotContainsString( '75001', $html );
 	}
 }

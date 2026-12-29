@@ -336,6 +336,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			if ( array_key_exists( 'tracking_provider', $data ) && is_string( $data['tracking_provider'] ) ) {
 				$order->update_meta_data( '_dianxiaomi_tracking_provider', $data['tracking_provider'] );
 				$order->update_meta_data( '_dianxiaomi_tracking_provider_name', dianxiaomi_courier_name( $data['tracking_provider'] ) );
+				$order->update_meta_data( '_dianxiaomi_tracking_required_fields', dianxiaomi_courier_required_fields( $data['tracking_provider'] ) );
 			}
 			if ( isset( $data['tracking_number'] ) && is_int( $data['tracking_number'] ) ) {
 				// Same JSON integer the ship route stores.
