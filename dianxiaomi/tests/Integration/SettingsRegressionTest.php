@@ -300,6 +300,21 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( 'ups,fedex', $field->getAttribute( 'value' ) );
 	}
 
+	/**
+	 * options.php passes null when the request has no settings, and an import can pass an empty string.
+	 */
+	public function test_update_without_settings_data_keeps_the_stored_settings(): void {
+		$options = array(
+			'custom_domain' => 'https://track.example.com/',
+			'plugin'        => 'dianxiaomi',
+		);
+		$this->store_before_admin( $options );
+		update_option( self::OPTION, null );
+		$this->assertSame( $options, get_option( self::OPTION ) );
+		update_option( self::OPTION, '' );
+		$this->assertSame( $options, get_option( self::OPTION ) );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;

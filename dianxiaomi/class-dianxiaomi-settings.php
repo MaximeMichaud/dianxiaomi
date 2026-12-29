@@ -204,10 +204,16 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 	/**
 	 * Sanitize settings input.
 	 *
-	 * @param array<string, mixed> $input Raw input from settings form.
+	 * @param mixed $input Raw input from settings form. WordPress passes null when the request has none.
 	 * @return array<string, mixed> Sanitized input.
 	 */
-	public function sanitize( array $input ): array {
+	public function sanitize( mixed $input ): array {
+		if ( ! is_array( $input ) ) {
+			$stored = get_option( 'dianxiaomi_option_name' );
+			/** @var array<string, mixed> $unchanged */
+			$unchanged = is_array( $stored ) ? $stored : array();
+			return $unchanged;
+		}
 		$new_input = array();
 
 		if ( isset( $input['couriers'] ) && is_array( $input['couriers'] ) ) {
