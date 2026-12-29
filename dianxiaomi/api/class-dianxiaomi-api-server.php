@@ -300,7 +300,8 @@ class Dianxiaomi_API_Server {
 				$get_params = $this->params['GET'] ?? array();
 				/** @var array<string, mixed> $post_params */
 				$post_params = $this->params['POST'] ?? array();
-				$args        = array_merge( $args, $get_params, $post_params );
+				// The address names the order. ?id= must not redirect the request to another one.
+				$args = array_merge( $get_params, $post_params, $args );
 				if ( $supported & self::ACCEPT_DATA ) {
 					$raw_data     = $this->get_raw_data();
 					$content_type = $this->headers['CONTENT_TYPE'] ?? '';

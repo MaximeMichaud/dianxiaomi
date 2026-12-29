@@ -243,6 +243,38 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertSame( $status, http_response_code() );
 	}
 
+	public static function competing_ids(): array {
+		return array(
+			'order'       => array( 'GET', '', false ),
+			'notes'       => array( 'GET', '/notes', false ),
+			'shipment'    => array( 'POST', '/ship', false ),
+			'edit'        => array( 'PUT', '', false ),
+			'repeated id' => array( 'GET', '', true ),
+		);
+	}
+
+	/** The order in the address is the one the client named. A query parameter must not replace it. */
+	#[DataProvider( 'competing_ids' )]
+	public function test_query_id_does_not_replace_the_order_in_the_address( string $method, string $suffix, bool $repeated ): void {
+		$this->orders = array( $this->create_order(), $this->create_order() );
+		list( $named, $other ) = $this->orders;
+		$named->add_order_note( 'Named order.' );
+		$other->add_order_note( 'Other order.' );
+		$_SERVER['REQUEST_METHOD'] = $method;
+		$id                        = (string) $other->get_id();
+		$_POST                     = $repeated ? array() : array( 'id' => $id );
+
+		$data = json_decode( $this->serve( '/orders/' . $named->get_id() . $suffix, array( 'id' => $repeated ? array( $id ) : $id ) ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( 200, http_response_code() );
+		if ( '/notes' === $suffix ) {
+			$this->assertContains( 'Named order.', array_column( $data['order_notes'], 'note' ) );
+			$this->assertNotContains( 'Other order.', array_column( $data['order_notes'], 'note' ) );
+		} else {
+			$this->assertSame( $named->get_id(), $data['order']['id'] );
+		}
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
