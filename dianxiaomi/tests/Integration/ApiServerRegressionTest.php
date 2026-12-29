@@ -178,6 +178,16 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertSame( array( 'status' => 400 ), $parsed->get_error_data() );
 	}
 
+	public function test_authentication_messages_are_plain_text(): void {
+		$this->key = '';
+		$missing   = json_decode( $this->serve( '/orders' ), true, 512, JSON_THROW_ON_ERROR );
+		$this->key = 'ck_unknown';
+		$invalid   = json_decode( $this->serve( '/orders' ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( "Dianxiaomi's WordPress Key is missing", $missing['errors'][0]['message'] );
+		$this->assertSame( "Dianxiaomi's WordPress API Key is invalid", $invalid['errors'][0]['message'] );
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;

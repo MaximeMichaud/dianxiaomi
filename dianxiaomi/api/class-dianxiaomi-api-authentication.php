@@ -65,7 +65,8 @@ final class Dianxiaomi_API_Authentication {
 		try {
 			$user = $this->perform_authentication();
 		} catch ( Exception $e ) {
-			$user = new WP_Error( 'dianxiaomi_api_authentication_error', esc_html( $e->getMessage() ), array( 'status' => $e->getCode() ) );
+			// The message is escaped for HTML when thrown. The JSON response needs the plain text.
+			$user = new WP_Error( 'dianxiaomi_api_authentication_error', wp_specialchars_decode( $e->getMessage(), ENT_QUOTES ), array( 'status' => $e->getCode() ) );
 		}
 
 		return $user;
