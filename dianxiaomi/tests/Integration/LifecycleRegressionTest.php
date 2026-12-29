@@ -140,6 +140,46 @@ class LifecycleRegressionTest extends TestCase {
 	}
 
 	/**
+	 * A second copy of the plugin in another folder must leave the first one running.
+	 */
+	public function test_second_copy_in_another_folder_does_not_crash_the_site(): void {
+		$copy = $this->copy_main_file();
+
+		try {
+			$output = $this->boot( '', 'require ' . var_export( $copy, true ) . '; echo get_class( $GLOBALS["dianxiaomi"] );' );
+		} finally {
+			$this->remove_main_file_copy( $copy );
+		}
+
+		$this->assertSame( 'Dianxiaomi', $output );
+	}
+
+	/**
+	 * Activating a copy next to the original plugin must say what to do instead of failing on a fatal error.
+	 */
+	public function test_activating_next_to_the_original_plugin_explains_the_conflict(): void {
+		$copy = $this->copy_main_file();
+
+		try {
+			// The original plugin declares the class but not get_dianxiaomi_instance().
+			$output = $this->boot(
+				'final class Dianxiaomi {}
+				function is_woocommerce_active() { return true; }',
+				'echo "booted ";
+				require ' . var_export( $copy, true ) . ';
+				do_action( "activate_" . plugin_basename( ' . var_export( $copy, true ) . ' ) );
+				echo "activated";'
+			);
+		} finally {
+			$this->remove_main_file_copy( $copy );
+		}
+
+		$this->assertStringStartsWith( 'booted ', $output );
+		$this->assertStringContainsString( 'Another copy of the Dianxiaomi plugin is already active.', $output );
+		$this->assertStringNotContainsString( 'activated', $output );
+	}
+
+	/**
 	 * Store rules built while the plugin was inactive.
 	 */
 	private function store_rules_without_the_api(): void {
@@ -163,6 +203,28 @@ class LifecycleRegressionTest extends TestCase {
 	private function change_option( string $name, mixed $value ): void {
 		$this->saved_options[ $name ] = get_option( $name );
 		update_option( $name, $value );
+	}
+
+	/**
+	 * Copy the main plugin file to another folder.
+	 *
+	 * @return string Path of the copy.
+	 */
+	private function copy_main_file(): string {
+		$folder = sys_get_temp_dir() . '/dianxiaomi-copy-' . wp_generate_password( 8, false );
+		mkdir( $folder );
+		copy( dirname( __DIR__, 2 ) . '/dianxiaomi.php', $folder . '/dianxiaomi.php' );
+		return $folder . '/dianxiaomi.php';
+	}
+
+	/**
+	 * Remove a copy made by copy_main_file().
+	 *
+	 * @param string $file Path of the copy.
+	 */
+	private function remove_main_file_copy( string $file ): void {
+		unlink( $file );
+		rmdir( dirname( $file ) );
 	}
 
 	/**

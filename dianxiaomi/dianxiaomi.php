@@ -29,6 +29,17 @@ declare(strict_types=1);
  */
 defined( 'ABSPATH' ) || die( 'No script kiddies please!' );
 
+// The original Dianxiaomi plugin, or a second copy of this one, uses the same class and constants.
+if ( defined( 'DIANXIAOMI_VERSION' ) || class_exists( 'Dianxiaomi', false ) ) {
+	register_activation_hook(
+		__FILE__,
+		static function (): void {
+			wp_die( esc_html__( 'Another copy of the Dianxiaomi plugin is already active. Deactivate it first, then activate this one.', 'dianxiaomi' ), '', array( 'back_link' => true ) );
+		}
+	);
+	return;
+}
+
 // Plugin version constants.
 define( 'DIANXIAOMI_VERSION', '1.6.2' );
 define( 'DIANXIAOMI_WP_VERSION', '5.8' );
@@ -48,13 +59,14 @@ require_once __DIR__ . '/dianxiaomi-functions.php';
 /**
  * Declare compatibility with WooCommerce HPOS before WooCommerce initializes.
  */
-add_action( 'before_woocommerce_init', 'before_woocommerce_hpos' );
-
-function before_woocommerce_hpos(): void {
-	if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+add_action(
+	'before_woocommerce_init',
+	static function (): void {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		}
 	}
-}
+);
 
 /**
  * Check if WooCommerce is active and initialize the plugin.
