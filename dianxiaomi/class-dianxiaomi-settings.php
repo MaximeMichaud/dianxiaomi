@@ -88,7 +88,7 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 		if ( ! $this->is_settings_screen() ) {
 			return;
 		}
-		$version = '1.0.0';
+		$version = DIANXIAOMI_VERSION;
 		// WooCommerce bundles the SelectWoo rules in its admin stylesheet. No "select2" style exists in the admin.
 		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_enqueue_style( 'dianxiaomi_settings_styles', plugins_url( basename( __DIR__ ) ) . '/assets/css/admin.css', array(), $version );
@@ -101,7 +101,7 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 		if ( ! $this->is_settings_screen() ) {
 			return;
 		}
-		$version = '1.0.0';
+		$version = DIANXIAOMI_VERSION;
 		// Use WooCommerce's enhanced select (handles wc-product-search automatically).
 		wp_enqueue_script( 'wc-enhanced-select' );
 		wp_enqueue_script( 'dianxiaomi_settings_util', plugins_url( basename( __DIR__ ) ) . '/assets/js/util.js', array(), $version, true );

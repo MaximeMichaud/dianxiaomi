@@ -132,6 +132,23 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertNotSame( array(), $with_select_rules, 'The courier and product selectors need the select2 rules.' );
 	}
 
+	/**
+	 * A fixed version keeps the old courier list in the browser cache after an update.
+	 */
+	public function test_settings_assets_follow_the_plugin_version(): void {
+		set_current_screen( 'settings_page_dianxiaomi-setting-admin' );
+		$GLOBALS['wp_styles']  = new \WP_Styles();
+		$GLOBALS['wp_scripts'] = new \WP_Scripts();
+		$this->settings->admin_styles();
+		$this->settings->library_scripts();
+
+		$versions = array( 'styles' => wp_styles()->registered['dianxiaomi_settings_styles']->ver );
+		foreach ( array( 'util', 'couriers', 'script' ) as $name ) {
+			$versions[ $name ] = wp_scripts()->registered[ 'dianxiaomi_settings_' . $name ]->ver;
+		}
+		$this->assertSame( array_fill_keys( array_keys( $versions ), DIANXIAOMI_VERSION ), $versions );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
