@@ -772,8 +772,11 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 	 */
 	private function lock_order( int $id ): void {
 		global $wpdb;
+		if ( ! $wpdb instanceof wpdb ) {
+			return;
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- WordPress has no lock API, and a cached lock would not lock.
-		$wpdb->query( $wpdb->prepare( 'SELECT GET_LOCK( %s, 15 )', $wpdb->prefix . 'dianxiaomi_order_' . $id ) );
+		$wpdb->query( (string) $wpdb->prepare( 'SELECT GET_LOCK( %s, 15 )', $wpdb->prefix . 'dianxiaomi_order_' . $id ) );
 	}
 
 	/**
