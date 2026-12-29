@@ -156,6 +156,11 @@ class Dianxiaomi_API {
 				$api_class = new $api();
 			}
 
+			// An address with a wrong version also lands here. Nothing handles it, so do not report a success.
+			if ( ! has_action( 'woocommerce_api_' . $api ) ) {
+				status_header( 400 );
+			}
+
 			// Trigger actions
 			do_action( 'woocommerce_api_' . $api );
 

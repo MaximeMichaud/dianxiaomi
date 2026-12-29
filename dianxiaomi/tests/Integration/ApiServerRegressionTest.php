@@ -188,6 +188,61 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertSame( "Dianxiaomi's WordPress API Key is invalid", $invalid['errors'][0]['message'] );
 	}
 
+	public static function legacy_requests(): array {
+		return array(
+			'unknown version'  => array( 'v2/orders/12/ship', false, 400 ),
+			'missing version'  => array( 'orders', false, 400 ),
+			'registered hook'  => array( 'dxm_registered', true, 200 ),
+		);
+	}
+
+	/** An address without the right version falls through to the legacy endpoint, which records nothing. */
+	#[DataProvider( 'legacy_requests' )]
+	public function test_legacy_endpoint_reports_unhandled_requests( string $path, bool $registered, int $status ): void {
+		global $wp;
+		$handled = 0;
+		if ( $registered ) {
+			add_action(
+				'woocommerce_api_' . $path,
+				static function () use ( &$handled ): void {
+					++$handled;
+				}
+			);
+		}
+		// The endpoint ends with die(). Leave through the last hook it fires.
+		add_action(
+			'all',
+			static function ( string $hook ) use ( $path ): void {
+				if ( 'woocommerce_api_' . $path === $hook && ! has_action( $hook ) ) {
+					throw new \RuntimeException( 'legacy' );
+				}
+			}
+		);
+		if ( $registered ) {
+			add_action(
+				'woocommerce_api_' . $path,
+				static function (): void {
+					throw new \RuntimeException( 'legacy' );
+				},
+				20
+			);
+		}
+		$wp->query_vars = array( 'dianxiaomi-api' => $path );
+		$level          = ob_get_level();
+		try {
+			$this->get_plugin()->api->handle_api_requests();
+			$this->fail( 'The legacy endpoint must fire its hook.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'legacy', $e->getMessage() );
+		} finally {
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+		}
+		$this->assertSame( $registered ? 1 : 0, $handled );
+		$this->assertSame( $status, http_response_code() );
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
