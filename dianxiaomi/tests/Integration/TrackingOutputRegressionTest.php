@@ -243,4 +243,20 @@ class TrackingOutputRegressionTest extends TestCase {
 
 		$this->assertStringContainsString( '(1 June 2024)', $page );
 	}
+
+	public function test_track_button_styles_stay_inside_the_widget(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', 'STYLE1', 'UPS' );
+
+		$this->assertSame( 1, preg_match( '#<style>(.*?)</style>#s', $this->order_page( $order ), $style ) );
+		preg_match_all( '/([^{}]+)\{/', $style[1], $rules );
+		$leaking = array();
+		foreach ( explode( ',', implode( ',', $rules[1] ) ) as $selector ) {
+			if ( preg_match( '/tracking-|trackdog/', $selector ) !== 1 ) {
+				$leaking[] = trim( $selector );
+			}
+		}
+
+		$this->assertSame( array(), $leaking );
+	}
 }
