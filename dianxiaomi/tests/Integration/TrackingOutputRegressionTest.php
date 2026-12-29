@@ -134,4 +134,14 @@ class TrackingOutputRegressionTest extends TestCase {
 			$this->links( $this->order_page( $order ) )
 		);
 	}
+
+	public function test_email_tracking_link_is_absolute_without_a_domain_scheme(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', 'MAIL1', 'UPS' );
+
+		foreach ( array( 'track.example.com/?num=', '//track.example.com/?num=' ) as $domain ) {
+			$this->get_plugin()->custom_domain = $domain;
+			$this->assertContains( 'https://track.example.com/?num=MAIL1', $this->links( $this->completed_email( $order, 'html' ) ) );
+		}
+	}
 }

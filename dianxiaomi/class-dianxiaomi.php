@@ -552,8 +552,9 @@ final class Dianxiaomi implements Subscriber_Interface {
 		}
 
 		$custom_domain = $this->custom_domain !== '' ? $this->custom_domain : 'https://t.17track.net/en#nums=';
-		if ( preg_match( '#^(?:[a-z][a-z0-9+.-]*:)?//#i', $custom_domain ) !== 1 ) {
-			$custom_domain = '//' . ltrim( $custom_domain, '/' );
+		if ( preg_match( '#^[a-z][a-z0-9+.-]*://#i', $custom_domain ) !== 1 ) {
+			// An email has no page scheme to inherit.
+			$custom_domain = ( $for_email ? 'https:' : '' ) . '//' . ltrim( $custom_domain, '/' );
 		}
 		$tracking_url = $custom_domain . $this->encode_tracking_value( $linked_number );
 
