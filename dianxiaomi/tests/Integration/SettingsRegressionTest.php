@@ -227,6 +227,28 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( array( 'Deleted item' ), $this->rest_item_names( 'v3', $order ) );
 	}
 
+	/**
+	 * Version 1 of the WooCommerce API prepares orders through its own filter.
+	 */
+	public function test_wc_rest_exclusion_covers_version_one(): void {
+		wp_set_current_user( 1 );
+		$hidden = $this->create_product( array( 'name' => 'Hidden gift' ) );
+		$shown  = $this->create_product( array( 'name' => 'Shown item' ) );
+		$order  = $this->create_order();
+		$order->add_product( $hidden );
+		$order->add_product( $shown );
+		$order->save();
+		$this->store_before_admin(
+			array(
+				'excluded_products'        => array( $hidden->get_id() ),
+				'exclude_from_wc_rest_api' => true,
+			)
+		);
+		foreach ( array( 'v1', 'v2', 'v3' ) as $version ) {
+			$this->assertSame( array( 'Shown item' ), $this->rest_item_names( $version, $order ), $version );
+		}
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;

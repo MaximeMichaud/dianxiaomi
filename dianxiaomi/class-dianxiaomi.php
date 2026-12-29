@@ -119,6 +119,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 			'personal_options_update'              => 'generate_api_key',
 			'edit_user_profile_update'             => 'generate_api_key',
 			'woocommerce_rest_prepare_shop_order_object' => array( 'filter_rest_order_response', 10, 1 ),
+			'woocommerce_rest_prepare_shop_order'        => array( 'filter_rest_order_response', 10, 1 ),
 		);
 	}
 
