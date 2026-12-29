@@ -190,6 +190,14 @@ class Dianxiaomi_API_Server {
 		}
 
 		$result = $this->check_authentication();
+
+		// The key may be in a request header. A shared cache only sees the URL and would replay the orders to anyone.
+		foreach ( wp_get_nocache_headers() as $name => $value ) {
+			if ( is_string( $value ) ) {
+				$this->header( $name, $value );
+			}
+		}
+
 		if ( ! is_wp_error( $result ) ) {
 			$result = $this->dispatch();
 		}

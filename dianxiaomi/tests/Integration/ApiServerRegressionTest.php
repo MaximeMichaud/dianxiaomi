@@ -81,6 +81,17 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertArrayHasKey( '/' === $path ? 'store' : 'errors', $data );
 	}
 
+	/** A shared cache keys on the URL. It must not replay an authenticated order list to anyone. */
+	public function test_authenticated_responses_forbid_caching(): void {
+		$this->serve( '/orders' );
+
+		$this->assertSame( 200, http_response_code() );
+		$cache_control = $this->sent_headers['Cache-Control'] ?? array();
+		$this->assertCount( 1, $cache_control );
+		$this->assertStringContainsString( 'no-store', $cache_control[0] );
+		$this->assertStringContainsString( 'private', $cache_control[0] );
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
