@@ -231,21 +231,31 @@ class SettingsRegressionTest extends TestCase {
 	 * Version 1 of the WooCommerce API prepares orders through its own filter.
 	 */
 	public function test_wc_rest_exclusion_covers_version_one(): void {
-		wp_set_current_user( 1 );
-		$hidden = $this->create_product( array( 'name' => 'Hidden gift' ) );
-		$shown  = $this->create_product( array( 'name' => 'Shown item' ) );
-		$order  = $this->create_order();
-		$order->add_product( $hidden );
-		$order->add_product( $shown );
-		$order->save();
-		$this->store_before_admin(
-			array(
-				'excluded_products'        => array( $hidden->get_id() ),
-				'exclude_from_wc_rest_api' => true,
-			)
-		);
-		foreach ( array( 'v1', 'v2', 'v3' ) as $version ) {
-			$this->assertSame( array( 'Shown item' ), $this->rest_item_names( $version, $order ), $version );
+		// Version 1 only reads orders from the posts table.
+		$storage = get_option( 'woocommerce_custom_orders_table_enabled' );
+		add_filter( 'wc_allow_changing_orders_storage_while_sync_is_pending', '__return_true' );
+		update_option( 'woocommerce_custom_orders_table_enabled', 'no' );
+		try {
+			wp_set_current_user( 1 );
+			$hidden = $this->create_product( array( 'name' => 'Hidden gift' ) );
+			$shown  = $this->create_product( array( 'name' => 'Shown item' ) );
+			$order  = $this->create_order();
+			$order->add_product( $hidden );
+			$order->add_product( $shown );
+			$order->save();
+			$this->store_before_admin(
+				array(
+					'excluded_products'        => array( $hidden->get_id() ),
+					'exclude_from_wc_rest_api' => true,
+				)
+			);
+			foreach ( array( 'v1', 'v2', 'v3' ) as $version ) {
+				$this->assertSame( array( 'Shown item' ), $this->rest_item_names( $version, $order ), $version );
+			}
+			$order->delete( true );
+		} finally {
+			update_option( 'woocommerce_custom_orders_table_enabled', $storage );
+			remove_filter( 'wc_allow_changing_orders_storage_while_sync_is_pending', '__return_true' );
 		}
 	}
 
