@@ -1,0 +1,118 @@
+<?php
+/**
+ * Regression tests for the API server, its authentication and its entry point.
+ *
+ * @package Dianxiaomi\Tests\Integration
+ */
+
+declare(strict_types=1);
+
+namespace Dianxiaomi\Tests\Integration;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * Each test runs in its own process so that the HTTP status can be read back.
+ */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
+class ApiServerRegressionTest extends TestCase {
+	private \WP_User $user;
+	private string $key;
+	private array $orders = array();
+	private array $sent_headers = array();
+
+	protected function set_up(): void {
+		parent::set_up();
+
+		foreach ( array(
+			'api/interface-dianxiaomi-api-handler.php',
+			'api/class-dianxiaomi-api-json-handler.php',
+			'api/class-dianxiaomi-api-server.php',
+			'api/class-dianxiaomi-api-authentication.php',
+			'inc/traits/trait-api-response.php',
+			'inc/traits/trait-woocommerce-helper.php',
+			'api/class-dianxiaomi-api-resource.php',
+			'api/class-dianxiaomi-api-orders.php',
+		) as $file ) {
+			require_once dirname( __DIR__, 2 ) . '/' . $file;
+		}
+
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'api-server-' . wp_generate_uuid4(),
+				'user_pass'  => wp_generate_password( 32 ),
+				'role'       => 'shop_manager',
+			)
+		);
+		$this->assertIsInt( $user_id );
+		$this->user = new \WP_User( $user_id );
+		$this->key  = 'ck_' . bin2hex( random_bytes( 20 ) );
+		add_user_meta( $user_id, 'dianxiaomi_wp_api_key', $this->key );
+		wp_set_current_user( 0 );
+		status_header( 200 );
+	}
+
+	protected function tear_down(): void {
+		foreach ( $this->orders as $order ) {
+			$order->delete( true );
+		}
+		wp_delete_user( $this->user->ID );
+		parent::tear_down();
+	}
+
+	public static function xml_requests(): array {
+		return array(
+			'Accept application/xml' => array( '/', 'application/xml' ),
+			'Accept text/xml'        => array( '/', 'text/xml' ),
+			'xml suffix'             => array( '/orders.xml', '' ),
+		);
+	}
+
+	/** WooCommerce no longer ships the XML handler. The request must not crash the site. */
+	#[DataProvider( 'xml_requests' )]
+	public function test_xml_requests_receive_a_json_response( string $path, string $accept ): void {
+		$_SERVER['HTTP_ACCEPT'] = $accept;
+		$data                   = json_decode( $this->serve( $path ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( '/' === $path ? 200 : 404, http_response_code() );
+		$this->assertArrayHasKey( '/' === $path ? 'store' : 'errors', $data );
+	}
+
+	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
+	private function serve( string $path, array $query = array() ): string {
+		$api = $this->get_plugin()->api;
+		wp_set_current_user( 0 );
+		status_header( 200 );
+		unset( $_SERVER['HTTP_DIANXIAOMI_WP_KEY'] );
+		if ( '' !== $this->key ) {
+			$_SERVER['HTTP_DIANXIAOMI_WP_KEY'] = $this->key;
+		}
+		$_SERVER['REQUEST_METHOD'] ??= 'GET';
+		$_SERVER['REQUEST_URI']      = '/dianxiaomi-api/v1' . $path . ( $query ? '?' . http_build_query( $query ) : '' );
+		$_GET                        = $query;
+		$_REQUEST                    = array();
+		remove_all_filters( 'dianxiaomi_api_check_authentication' );
+		remove_all_filters( 'dianxiaomi_api_endpoints' );
+		new \Dianxiaomi_API_Authentication();
+		// PHP CLI keeps no header list.
+		$api->server = new class( $path ) extends \Dianxiaomi_API_Server {
+			public array $sent = array();
+
+			public function header( string $key, string $value, bool $replace = true ): void {
+				$this->sent[ $key ][] = $value;
+			}
+		};
+		new \Dianxiaomi_API_Orders( $api->server );
+		ob_start();
+		try {
+			$api->server->serve_request();
+			return (string) ob_get_contents();
+		} finally {
+			ob_end_clean();
+			$this->sent_headers = $api->server->sent;
+		}
+	}
+}

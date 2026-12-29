@@ -128,8 +128,9 @@ class Dianxiaomi_API_Server {
 		$handler_class = $this->is_json_request() ? 'Dianxiaomi_API_JSON_Handler' :
 			( $this->is_xml_request() ? 'WC_API_XML_Handler' :
 				apply_filters( 'dianxiaomi_api_default_response_handler', 'Dianxiaomi_API_JSON_Handler', $this->path, $this ) );
+		// WooCommerce no longer ships the XML handler. Answer in JSON unless an extension provides one.
 		/** @var class-string $handler_class */
-		$handler_class = is_string( $handler_class ) ? $handler_class : 'Dianxiaomi_API_JSON_Handler';
+		$handler_class = is_string( $handler_class ) && class_exists( $handler_class ) ? $handler_class : 'Dianxiaomi_API_JSON_Handler';
 		$handler       = new $handler_class();
 		assert( $handler instanceof Dianxiaomi_API_Handler );
 		$this->handler = $handler;
