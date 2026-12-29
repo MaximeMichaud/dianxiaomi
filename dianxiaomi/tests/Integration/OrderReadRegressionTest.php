@@ -240,4 +240,35 @@ class OrderReadRegressionTest extends TestCase {
 			$this->request( "/orders/{$id}", 'fields=id, status,' )['order']
 		);
 	}
+
+	/**
+	 * Kuwaiti dinars have three decimals. Two decimals change the amount the customer paid.
+	 */
+	public function test_amounts_keep_the_store_price_decimals(): void {
+		$this->use_storage( true );
+		update_option( 'woocommerce_price_num_decimals', '3' );
+		$product         = $this->create_product( array( 'regular_price' => '12.345' ) );
+		$this->cleanup[] = $product;
+		$order           = new \WC_Order();
+		$order->set_status( 'on-hold' );
+		$order->set_currency( 'KWD' );
+		$order->add_product( $product, 1 );
+		$shipping = new \WC_Order_Item_Shipping();
+		$shipping->set_total( '1.119' );
+		$order->add_item( $shipping );
+		$order->calculate_totals();
+		$order->save();
+		$this->cleanup[] = $order;
+
+		$data = $this->request( '/orders/' . $order->get_id() )['order'];
+		$this->assertSame( '13.464', $data['total'] );
+		$this->assertSame( '12.345', $data['subtotal'] );
+		$this->assertSame( '1.119', $data['total_shipping'] );
+		$this->assertSame( '12.345', $data['line_items'][0]['total'] );
+		$this->assertSame( '12.345', $data['line_items'][0]['price'] );
+
+		// Without decimals in the store, amounts keep the two decimals clients already receive.
+		update_option( 'woocommerce_price_num_decimals', '0' );
+		$this->assertSame( '13.46', $this->request( '/orders/' . $order->get_id() )['order']['total'] );
+	}
 }

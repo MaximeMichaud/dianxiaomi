@@ -187,6 +187,9 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		$date_completed = $order->get_date_completed();
 		$date_paid      = $order->get_date_paid();
 
+		// Some currencies need three decimals.
+		$decimals = max( 2, wc_get_price_decimals() );
+
 		$order_data = array(
 			'id'                        => $order->get_id(),
 			'order_number'              => $order->get_order_number(),
@@ -195,13 +198,13 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			'completed_at'              => $date_completed ? $this->server->format_datetime( $date_completed->getTimestamp() ) : '',
 			'status'                    => $order->get_status(),
 			'currency'                  => $order->get_currency(),
-			'total'                     => wc_format_decimal( $order->get_total(), 2 ),
-			'subtotal'                  => wc_format_decimal( $this->get_order_subtotal( $order ), 2 ),
+			'total'                     => wc_format_decimal( $order->get_total(), $decimals ),
+			'subtotal'                  => wc_format_decimal( $this->get_order_subtotal( $order ), $decimals ),
 			'total_line_items_quantity' => $order->get_item_count(),
-			'total_tax'                 => wc_format_decimal( $order->get_total_tax(), 2 ),
-			'total_shipping'            => wc_format_decimal( $order->get_shipping_total(), 2 ),
-			'shipping_tax'              => wc_format_decimal( $order->get_shipping_tax(), 2 ),
-			'total_discount'            => wc_format_decimal( $order->get_total_discount(), 2 ),
+			'total_tax'                 => wc_format_decimal( $order->get_total_tax(), $decimals ),
+			'total_shipping'            => wc_format_decimal( $order->get_shipping_total(), $decimals ),
+			'shipping_tax'              => wc_format_decimal( $order->get_shipping_tax(), $decimals ),
+			'total_discount'            => wc_format_decimal( $order->get_total_discount(), $decimals ),
 			'shipping_methods'          => $order->get_shipping_method(),
 			'payment_details'           => array(
 				'method_id'    => $order->get_payment_method(),
@@ -259,10 +262,10 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			$has_product  = $product instanceof WC_Product;
 			$order_data['line_items'][] = array(
 				'id'               => $item_id,
-				'subtotal'         => wc_format_decimal( $order->get_line_subtotal( $item, false ), 2 ),
-				'total'            => wc_format_decimal( $order->get_line_total( $item, false ), 2 ),
-				'total_tax'        => wc_format_decimal( $item->get_total_tax(), 2 ),
-				'price'            => wc_format_decimal( $order->get_item_total( $item, false, false ), 2 ),
+				'subtotal'         => wc_format_decimal( $order->get_line_subtotal( $item, false ), $decimals ),
+				'total'            => wc_format_decimal( $order->get_line_total( $item, false ), $decimals ),
+				'total_tax'        => wc_format_decimal( $item->get_total_tax(), $decimals ),
+				'price'            => wc_format_decimal( $order->get_item_total( $item, false, false ), $decimals ),
 				'quantity'         => $item->get_quantity(),
 				'tax_class'        => $item->get_tax_class(),
 				'name'             => $item->get_name(),
