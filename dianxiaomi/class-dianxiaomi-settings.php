@@ -280,7 +280,7 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 		if ( is_array( $couriers_raw ) ) {
 			$couriers = array_values( array_filter( $couriers_raw, 'is_string' ) );
 		} elseif ( is_string( $couriers_raw ) && $couriers_raw !== '' ) {
-			$couriers = explode( ',', $couriers_raw );
+			$couriers = array_filter( array_map( 'trim', explode( ',', $couriers_raw ) ) );
 		} else {
 			$couriers = array();
 		}

@@ -290,6 +290,16 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( '["ups","dhl"]', wp_json_encode( $this->load_plugin()->couriers ) );
 	}
 
+	/**
+	 * The order screen trims "ups, fedex". The settings page has to select the same couriers.
+	 */
+	public function test_couriers_separated_by_spaces_stay_selected(): void {
+		$this->store_before_admin( array( 'couriers' => 'ups, fedex , ' ) );
+		$this->assertSame( array( 'ups', 'fedex' ), $this->load_plugin()->couriers );
+		$field = $this->render_page()->query( '//input[@id="couriers"]' )->item( 0 );
+		$this->assertSame( 'ups,fedex', $field->getAttribute( 'value' ) );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
