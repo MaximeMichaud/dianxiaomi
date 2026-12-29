@@ -41,7 +41,7 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 			array(
 				'value' => 'dianxiaomi',
 				'label' => 'Dianxiaomi',
-				'path'  => 'dianxiaomi/dianxiaomi.php',
+				'path'  => plugin_basename( DIANXIAOMI_FILE ),
 			),
 			array(
 				'value' => 'wc-shipment-tracking',

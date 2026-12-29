@@ -160,6 +160,30 @@ class SettingsPluginSelectTest extends TestCase {
 	}
 
 	/**
+	 * A second download installs as "dianxiaomi-1". Losing the option there would hide the tracking on the next save.
+	 */
+	public function test_plugin_stays_selectable_from_a_renamed_folder(): void {
+		global $wp_plugin_paths;
+		$original_paths   = $wp_plugin_paths;
+		$property         = new \ReflectionProperty( \Dianxiaomi_Dependencies::class, 'active_plugins' );
+		$original_plugins = $property->getValue();
+		$wp_plugin_paths  = array( wp_normalize_path( WP_PLUGIN_DIR . '/dianxiaomi-1' ) => wp_normalize_path( dirname( DIANXIAOMI_FILE ) ) );
+		$property->setValue( null, array( 'woocommerce/woocommerce.php', plugin_basename( DIANXIAOMI_FILE ) ) );
+		try {
+			$this->assertSame( 'dianxiaomi-1/dianxiaomi.php', plugin_basename( DIANXIAOMI_FILE ) );
+			$this->assertSettingsHtml(
+				array( 'plugin' => 'dianxiaomi' ),
+				function ( \DOMXPath $xpath ): void {
+					$this->assertSame( 1, $xpath->query( '//select[@id="plugin"]/option[@value="dianxiaomi" and @selected]' )->length );
+				}
+			);
+		} finally {
+			$property->setValue( null, $original_plugins );
+			$wp_plugin_paths = $original_paths;
+		}
+	}
+
+	/**
 	 * @param array<string, mixed>    $options
 	 * @param callable(\DOMXPath):void $assert
 	 */
