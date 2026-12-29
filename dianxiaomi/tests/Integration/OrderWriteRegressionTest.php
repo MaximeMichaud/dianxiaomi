@@ -31,7 +31,7 @@ class OrderWriteRegressionTest extends TestCase {
 
 		$this->original_user   = get_current_user_id();
 		$this->request_globals = array( $_GET, $_POST, $_REQUEST );
-		foreach ( array( 'woocommerce_custom_orders_table_enabled', 'woocommerce_custom_orders_table_data_sync_enabled', 'dianxiaomi_ignore_order_status' ) as $option ) {
+		foreach ( array( 'woocommerce_custom_orders_table_enabled', 'woocommerce_custom_orders_table_data_sync_enabled', 'dianxiaomi_ignore_order_status', 'timezone_string' ) as $option ) {
 			$this->options[ $option ] = get_option( $option );
 		}
 		$this->allow_storage_switch = static fn() => true;
@@ -104,6 +104,13 @@ class OrderWriteRegressionTest extends TestCase {
 			wp_set_current_user( $this->original_user );
 			parent::tear_down();
 		}
+	}
+
+	public static function storage_modes(): array {
+		return array(
+			'CPT'  => array( false ),
+			'HPOS' => array( true ),
+		);
 	}
 
 	public static function write_routes(): array {
@@ -235,5 +242,28 @@ class OrderWriteRegressionTest extends TestCase {
 		$html = $this->customer_view( $id );
 		$this->assertStringContainsString( 'shipped via Arrow XL<br/>', $html );
 		$this->assertStringContainsString( 'nums=AX1:75001"', $html );
+	}
+
+	/**
+	 * YYYYMMDD is the usual format of tracking_ship_date for these carriers. Read as a unix time, it falls in 1970.
+	 */
+	#[DataProvider( 'storage_modes' )]
+	public function test_compact_ship_date_is_a_calendar_day( bool $hpos ): void {
+		update_option( 'timezone_string', 'Asia/Tokyo' );
+		$id       = $this->create_stored_order( $hpos );
+		$midnight = (string) ( new \DateTimeImmutable( '2024-06-01 00:00:00', new \DateTimeZone( 'Asia/Tokyo' ) ) )->getTimestamp();
+
+		foreach ( array( '20240601', 20240601, '2024-06-01', $midnight ) as $sent ) {
+			$tracking = $this->put(
+				'/orders/' . $id . '/ship',
+				array(
+					'tracking_provider'  => 'deutsch-post',
+					'tracking_number'    => 'DE1',
+					'tracking_ship_date' => $sent,
+				)
+			);
+			$this->assertSame( $midnight, $tracking['tracking_ship_date'], 'sent ' . wp_json_encode( $sent ) );
+			$this->assertStringContainsString( '1st June 2024', $this->customer_view( $id ) );
+		}
 	}
 }

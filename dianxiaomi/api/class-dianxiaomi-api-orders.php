@@ -444,7 +444,9 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 				continue;
 			}
 			$value = $data[ $key ];
-			if ( 'tracking_ship_date' === $key && '' !== $value && ! is_numeric( $value ) ) {
+			// Eight digits are a YYYYMMDD day, not a unix time from 1970.
+			$is_day = ! is_numeric( $value ) || 1 === preg_match( '/^\d{8}$/', $value );
+			if ( 'tracking_ship_date' === $key && '' !== $value && $is_day ) {
 				// Same midnight-in-site-timezone timestamp the meta box stores.
 				$parsed = date_create_immutable( $value, wp_timezone() );
 				$value  = $parsed instanceof \DateTimeImmutable ? (string) $parsed->getTimestamp() : '';
