@@ -555,7 +555,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 		if ( preg_match( '#^[a-z][a-z0-9+.-]*:|^//#i', $custom_domain ) !== 1 ) {
 			$custom_domain = '//' . ltrim( $custom_domain, '/' );
 		}
-		$tracking_url = $custom_domain . $linked_number;
+		$tracking_url = $custom_domain . $this->encode_tracking_value( $linked_number );
 
 		echo esc_html( $track_message_1 ) . esc_html( $dianxiaomi_tracking_provider_name ) . '<br/>' . esc_html( $track_message_2 ) . '<a target="_blank" href="' . esc_url( $tracking_url ) . '">' . esc_html( $dianxiaomi_tracking_number ) . '</a>' . esc_html( $required_fields_msg );
 
@@ -681,6 +681,17 @@ final class Dianxiaomi implements Subscriber_Interface {
 	}
 
 
+	/**
+	 * Encode a tracking number and its courier fields for the tracking URL.
+	 *
+	 * Colons separate courier fields and commas separate numbers, so both stay readable by the tracker.
+	 *
+	 * @param string $value Tracking number, with its courier fields if any.
+	 */
+	private function encode_tracking_value( string $value ): string {
+		return str_replace( array( '%2C', '%2F', '%3A' ), array( ',', '/', ':' ), rawurlencode( $value ) );
+	}
+
 	private function display_track_button_html( string $custom_domain, string $tracking_number, string $tracking_provider ): void {
 		$css = '<style>.btn{position:relative; border-radius: 4px;text-decoration: none !important; border:2px solid #1e88e5;text-align:left;background-color:#1e88e5;color:#fff !important;font-family: "Helvetica Neue",Helvetica,Arial,sans-serif;} .btn:hover{border-color: #1c95ff;background-color: #1c95ff;} .btn span{font-size: 16px;vertical-align: middle;}.btn.a:focus,.btn.a:hover{border-color:#1c95ff;background-color:#1c95ff;}.btn.a{padding:10px 6px 12px;border-radius:4px;outline:0} .btn.a{background-color:transparent}.btn.a:active,.btn.a:hover{outline:0}*,:after,:before{box-sizing:border-box}.tracking-widget .fluid-input-wrapper{display:block;overflow:hidden}.-has-tracking-number .fluid-input-wrapper{float:left}.tracking-widget input{padding:2px 6px 3px;width:100%}.tracking-widget .btn{float:right;padding:4px 10px 3px 36px;margin-left:7px}.tracking-widget .-has-tracking-number .btn,.tracking-widget .-hidden-tracking-number .btn{float:none}.tracking-widget .text-large{font-size:17.5px;padding:10px 6px 12px}.tracking-widget .btn-large{font-size:17.5px;padding:10px 20px 12px 58px}.tracking-widget .text-small{padding:2px 6px 3px;font-size:12px}.tracking-widget .btn-small{padding:2px 10px 3px 32px;font-size:12px}.icon-trackdog{left:9px;top:7px;width:17px;height:19px}.tracking-widget .btn-small .icon-trackdog{left:9px;top:7px;height:19px;width:16px}.icon-trackdog,.icon-trackdog.-large{height:28px;width:24px}.tracking-widget .btn-large .icon-trackdog{left:20px;top:7px;height:28px;width:24px}.ie9 .tracking-widget .btn-small .icon-trackdog{top:0}.-hidden-tracking-number .btn{margin-left:0}.tracking-widget+.tracking-widget{margin-top:20px}.icon-trackdog{position:absolute;display:inline-block;background-repeat:no-repeat;background-position:0 0}.tracking-widget .icon-trackdog{height:21px}.tracking-copyright{font-size:12px;padding:3px 3px 0;text-align:left}.tracking-preset{line-height:28px}.tracking-preset.large{line-height:47px}.tracking-preset.small{font-size:14px;line-height:24px} .tracking-widget .btn{padding: 1px 20px;}</style>';
 
@@ -693,7 +704,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 		);
 
 		// The text link and the button use the same prefix plus the tracking number.
-		$go_url = $custom_domain . $tracking_number;
+		$go_url = $custom_domain . $this->encode_tracking_value( $tracking_number );
 		if ( str_contains( $custom_domain, '17track' ) ) {
 			$go_url .= '&pf=wc_d&pf_c=' . rawurlencode( $tracking_provider );
 		}

@@ -1,0 +1,112 @@
+<?php
+/**
+ * Regression tests for the tracking details customers read on their order page and in emails.
+ *
+ * @package Dianxiaomi\Tests\Integration
+ */
+
+declare(strict_types=1);
+
+namespace Dianxiaomi\Tests\Integration;
+
+/**
+ * Test the tracking output of the order page and of the WooCommerce emails.
+ */
+class TrackingOutputRegressionTest extends TestCase {
+
+	/** @var array{plugin: string, use_track_button: bool, custom_domain: string} */
+	private array $plugin_state;
+
+	/** @var mixed */
+	private $saved_options;
+
+	protected function set_up(): void {
+		parent::set_up();
+		$plugin              = $this->get_plugin();
+		$this->saved_options = get_option( 'dianxiaomi_option_name' );
+		$this->plugin_state  = array(
+			'plugin'           => $plugin->plugin,
+			'use_track_button' => $plugin->use_track_button,
+			'custom_domain'    => $plugin->custom_domain,
+		);
+
+		$plugin->plugin           = 'dianxiaomi';
+		$plugin->use_track_button = true;
+		$plugin->custom_domain    = 'https://track.example.com/?num=';
+
+		// Tests that restore a hook snapshot can drop the hooks of the mailer singleton.
+		$details = array( WC()->mailer(), 'order_details' );
+		if ( false === has_action( 'woocommerce_email_order_details', $details ) ) {
+			add_action( 'woocommerce_email_order_details', $details, 10, 4 );
+		}
+	}
+
+	protected function tear_down(): void {
+		$plugin                   = $this->get_plugin();
+		$plugin->plugin           = $this->plugin_state['plugin'];
+		$plugin->use_track_button = $this->plugin_state['use_track_button'];
+		$plugin->custom_domain    = $this->plugin_state['custom_domain'];
+		if ( false === $this->saved_options ) {
+			delete_option( 'dianxiaomi_option_name' );
+		} else {
+			update_option( 'dianxiaomi_option_name', $this->saved_options );
+		}
+		parent::tear_down();
+	}
+
+	/**
+	 * Output of the customer order page hook.
+	 */
+	private function order_page( \WC_Order $order ): string {
+		ob_start();
+		$this->get_plugin()->display_tracking_info( $order->get_id() );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Body of the "completed order" email, as WooCommerce sends it.
+	 */
+	private function completed_email( \WC_Order $order, string $type ): string {
+		$email             = clone WC()->mailer()->get_emails()['WC_Email_Customer_Completed_Order'];
+		$email->object     = $order;
+		$email->email_type = $type;
+		return $email->get_content();
+	}
+
+	/**
+	 * Decoded link targets found in some HTML.
+	 *
+	 * @return array<int, string>
+	 */
+	private function links( string $html ): array {
+		preg_match_all( '#<a [^>]*href="([^"]*)"#', $html, $matches );
+		return array_map( static fn( string $url ): string => html_entity_decode( $url, ENT_QUOTES, 'UTF-8' ), $matches[1] );
+	}
+
+	public function test_special_characters_of_a_tracking_number_reach_the_tracker(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', 'AB 12&x=3#4+5/6中', 'UPS' );
+
+		$links = $this->links( $this->order_page( $order ) );
+
+		$this->assertCount( 2, $links );
+		foreach ( $links as $link ) {
+			$query = array();
+			parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $query );
+			$this->assertSame( array( 'num' => 'AB 12&x=3#4+5/6中' ), $query );
+		}
+	}
+
+	public function test_special_characters_of_shipment_tracking_numbers_reach_the_tracker(): void {
+		$listed = $this->create_order();
+		$listed->update_meta_data( '_wc_shipment_tracking_items', array( array( 'tracking_provider' => 'ups', 'tracking_number' => 'AB&1#2' ) ) );
+		$listed->save();
+		$legacy = $this->create_order();
+		$legacy->update_meta_data( '_tracking_number', 'ups#AB&1+2:75 001' );
+		$legacy->save();
+		$this->get_plugin()->plugin = 'wc-shipment-tracking';
+
+		$this->assertSame( array( 'https://track.example.com/?num=AB%261%232' ), $this->links( $this->order_page( $listed ) ) );
+		$this->assertSame( array( 'https://track.example.com/?num=AB%261%2B2:75%20001' ), $this->links( $this->order_page( $legacy ) ) );
+	}
+}
