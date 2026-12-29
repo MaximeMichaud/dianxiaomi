@@ -62,6 +62,10 @@ final class Dianxiaomi_API_JSON_Handler implements Dianxiaomi_API_Handler {
 		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
 			return new WP_Error( 'dianxiaomi_api_invalid_json', __( 'Invalid JSON', 'dianxiaomi' ), array( 'status' => 400 ) );
 		}
+		// A list has no named field to apply. Accepting it would drop the update and report a success.
+		if ( array() !== $decoded && array_is_list( $decoded ) ) {
+			return new WP_Error( 'dianxiaomi_api_invalid_json', __( 'Invalid JSON', 'dianxiaomi' ), array( 'status' => 400 ) );
+		}
 		/** @var array<string, mixed> $decoded */
 		return $decoded;
 	}

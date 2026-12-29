@@ -154,6 +154,30 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertSame( 'dianxiaomi_api_invalid_json', $data['errors'][0]['code'] );
 	}
 
+	public static function json_bodies(): array {
+		return array(
+			'list of shipments'  => array( '[{"tracking_number":"LIST1"}]', false ),
+			'list of values'     => array( '["LIST1"]', false ),
+			'object'             => array( '{"tracking_number":"LIST1"}', true ),
+			'empty object'       => array( '{}', true ),
+			'empty PHP array'    => array( '[]', true ),
+			'empty body'         => array( '', true ),
+		);
+	}
+
+	/** A list carries no named field, so accepting it drops the shipment and still answers 200. */
+	#[DataProvider( 'json_bodies' )]
+	public function test_json_list_bodies_are_rejected( string $body, bool $accepted ): void {
+		$parsed = ( new \Dianxiaomi_API_JSON_Handler() )->parse_body( $body );
+
+		if ( $accepted ) {
+			$this->assertSame( (array) json_decode( $body, true ), $parsed );
+			return;
+		}
+		$this->assertInstanceOf( \WP_Error::class, $parsed );
+		$this->assertSame( array( 'status' => 400 ), $parsed->get_error_data() );
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
