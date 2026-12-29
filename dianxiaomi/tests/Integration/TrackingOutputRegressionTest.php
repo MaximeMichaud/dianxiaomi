@@ -144,4 +144,11 @@ class TrackingOutputRegressionTest extends TestCase {
 			$this->assertContains( 'https://track.example.com/?num=MAIL1', $this->links( $this->completed_email( $order, 'html' ) ) );
 		}
 	}
+
+	public function test_plain_text_tracking_number_ends_its_own_line(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', '1ZLINE', 'UPS' );
+
+		$this->assertMatchesRegularExpression( '/^Tracking number is 1ZLINE$/m', $this->completed_email( $order, 'plain' ) );
+	}
 }

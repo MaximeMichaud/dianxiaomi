@@ -547,7 +547,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 		if ( $plain_text ) {
 			$text = $track_message_1 . $dianxiaomi_tracking_provider_name . "\n" . $track_message_2 . $dianxiaomi_tracking_number . $required_fields_msg . "\n";
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text email body; strip markup without introducing HTML entities.
-			echo wp_strip_all_tags( html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) );
+			echo wp_strip_all_tags( html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) ) . "\n\n";
 			return;
 		}
 
