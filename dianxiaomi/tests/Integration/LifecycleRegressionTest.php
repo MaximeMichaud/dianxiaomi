@@ -117,6 +117,29 @@ class LifecycleRegressionTest extends TestCase {
 	}
 
 	/**
+	 * WooCommerce can stay listed as active while its folder is gone, after a failed update for example.
+	 */
+	public function test_editing_a_page_works_when_the_active_woocommerce_folder_is_gone(): void {
+		$plugins = sys_get_temp_dir() . '/dianxiaomi-plugins-' . wp_generate_password( 8, false );
+		mkdir( $plugins );
+		symlink( dirname( __DIR__, 2 ), $plugins . '/dianxiaomi' );
+
+		try {
+			$output = $this->boot(
+				'define( "WP_PLUGIN_DIR", ' . var_export( $plugins, true ) . ' );',
+				'require_once ABSPATH . "wp-admin/includes/admin.php";
+				do_action( "add_meta_boxes", "page", new WP_Post( (object) array( "ID" => 0 ) ) );
+				echo class_exists( "WooCommerce", false ) ? "WooCommerce loaded" : "done";'
+			);
+		} finally {
+			unlink( $plugins . '/dianxiaomi' );
+			rmdir( $plugins );
+		}
+
+		$this->assertSame( 'done', $output );
+	}
+
+	/**
 	 * Store rules built while the plugin was inactive.
 	 */
 	private function store_rules_without_the_api(): void {

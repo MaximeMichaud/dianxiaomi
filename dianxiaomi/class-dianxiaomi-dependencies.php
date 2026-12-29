@@ -52,11 +52,11 @@ final class Dianxiaomi_Dependencies {
 		}
 	}
 	/**
-	 * Check if WooCommerce is active.
+	 * Check if WooCommerce is active and present, as WordPress does before loading it.
 	 *
 	 * @return bool True if WooCommerce is active, false otherwise.
 	 */
 	public static function woocommerce_active_check(): bool {
-		return self::plugin_active_check( 'woocommerce/woocommerce.php' );
+		return self::plugin_active_check( 'woocommerce/woocommerce.php' ) && file_exists( WP_PLUGIN_DIR . '/woocommerce/woocommerce.php' );
 	}
 }
