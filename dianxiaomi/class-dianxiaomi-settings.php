@@ -89,8 +89,8 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 			return;
 		}
 		$version = '1.0.0';
-		// Use WooCommerce's SelectWoo/Select2 styles (already bundled).
-		wp_enqueue_style( 'select2' );
+		// WooCommerce bundles the SelectWoo rules in its admin stylesheet. No "select2" style exists in the admin.
+		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_enqueue_style( 'dianxiaomi_settings_styles', plugins_url( basename( __DIR__ ) ) . '/assets/css/admin.css', array(), $version );
 	}
 

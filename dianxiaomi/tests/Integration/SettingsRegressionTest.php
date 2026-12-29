@@ -109,6 +109,29 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( array( 'Hidden gift', 'Shown item' ), $this->rest_item_names( 'v3', $order ) );
 	}
 
+	/**
+	 * WooCommerce registers no "select2" style in the admin. The rules are in its admin stylesheet.
+	 */
+	public function test_settings_page_loads_the_select_styles(): void {
+		require_once WC_ABSPATH . 'includes/admin/wc-admin-functions.php';
+		require_once WC_ABSPATH . 'includes/admin/marketplace-suggestions/class-wc-marketplace-suggestions.php';
+		require_once WC_ABSPATH . 'includes/admin/class-wc-admin-assets.php';
+		set_current_screen( 'settings_page_dianxiaomi-setting-admin' );
+		$GLOBALS['wp_styles'] = new \WP_Styles();
+		( new \ReflectionClass( \WC_Admin_Assets::class ) )->newInstanceWithoutConstructor()->admin_styles();
+		$this->settings->admin_styles();
+
+		$with_select_rules = array();
+		foreach ( wp_styles()->queue as $handle ) {
+			$style = wp_styles()->registered[ $handle ] ?? null;
+			$path  = null !== $style && is_string( $style->src ) ? str_replace( WC()->plugin_url(), WC()->plugin_path(), $style->src ) : '';
+			if ( is_file( $path ) && str_contains( (string) file_get_contents( $path ), '.select2-dropdown' ) ) {
+				$with_select_rules[] = $handle;
+			}
+		}
+		$this->assertNotSame( array(), $with_select_rules, 'The courier and product selectors need the select2 rules.' );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
