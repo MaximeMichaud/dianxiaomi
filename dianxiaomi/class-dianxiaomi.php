@@ -144,8 +144,8 @@ final class Dianxiaomi implements Subscriber_Interface {
 		if ( null === $screen ) {
 			return false;
 		}
-		// Support both legacy (shop_order) and HPOS (woocommerce_page_wc-orders) screens.
-		return in_array( $screen->id, array( 'shop_order', 'woocommerce_page_wc-orders' ), true );
+		// Legacy (shop_order) and HPOS screens. WooCommerce uses the admin_page_ prefix for roles that do not see its menu.
+		return in_array( $screen->id, array( 'shop_order', 'woocommerce_page_wc-orders', 'admin_page_wc-orders' ), true );
 	}
 
 	/**
