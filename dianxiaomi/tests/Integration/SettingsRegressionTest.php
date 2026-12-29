@@ -149,6 +149,24 @@ class SettingsRegressionTest extends TestCase {
 		$this->assertSame( array_fill_keys( array_keys( $versions ), DIANXIAOMI_VERSION ), $versions );
 	}
 
+	/**
+	 * sanitize_text_field() deletes "%" followed by two hexadecimal characters.
+	 */
+	public function test_tracking_messages_keep_percent_signs(): void {
+		$this->store_before_admin( array( 'plugin' => 'dianxiaomi' ) );
+		$this->submit_form(
+			array(
+				'track_message_1' => 'Get 10%back on your next order. Sent via ',
+				'track_message_2' => "<b>Code</b>  SAVE%20\n<script>x()</script>I <3 you ",
+			)
+		);
+		$options = get_option( self::OPTION );
+		$this->assertSame( 'Get 10%back on your next order. Sent via ', $options['track_message_1'] );
+		$this->assertSame( 'Code SAVE%20 I &lt;3 you ', $options['track_message_2'] );
+		$this->submit_form();
+		$this->assertSame( $options, get_option( self::OPTION ) );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;

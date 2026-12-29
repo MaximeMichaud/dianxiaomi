@@ -227,13 +227,11 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 		}
 
 		if ( isset( $input['track_message_1'] ) && is_string( $input['track_message_1'] ) ) {
-			$postfix                      = substr( $input['track_message_1'], -1 ) === ' ' ? ' ' : '';
-			$new_input['track_message_1'] = sanitize_text_field( $input['track_message_1'] ) . $postfix;
+			$new_input['track_message_1'] = $this->sanitize_message( $input['track_message_1'] );
 		}
 
 		if ( isset( $input['track_message_2'] ) && is_string( $input['track_message_2'] ) ) {
-			$postfix                      = substr( $input['track_message_2'], -1 ) === ' ' ? ' ' : '';
-			$new_input['track_message_2'] = sanitize_text_field( $input['track_message_2'] ) . $postfix;
+			$new_input['track_message_2'] = $this->sanitize_message( $input['track_message_2'] );
 		}
 
 		if ( isset( $input['excluded_products'] ) && is_array( $input['excluded_products'] ) ) {
@@ -252,6 +250,22 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 		}
 
 		return $new_input;
+	}
+
+	/**
+	 * Clean a message like sanitize_text_field(), but keep %XX sequences and one trailing space.
+	 *
+	 * @param string $message Raw message.
+	 * @return string Single-line message without tags.
+	 */
+	private function sanitize_message( string $message ): string {
+		$postfix = substr( $message, -1 ) === ' ' ? ' ' : '';
+		$message = wp_check_invalid_utf8( $message );
+		if ( str_contains( $message, '<' ) ) {
+			// Encode a lone "<" first, otherwise the tag removal drops the rest of the message.
+			$message = wp_strip_all_tags( wp_pre_kses_less_than( $message ) );
+		}
+		return trim( (string) preg_replace( '/[\r\n\t ]+/', ' ', $message ) ) . $postfix;
 	}
 
 	public function print_section_info(): void {
