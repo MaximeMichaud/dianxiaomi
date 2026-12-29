@@ -578,6 +578,13 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		if ( isset( $args['orderby'] ) && is_string( $args['orderby'] ) && isset( $allowed_orderby[ strtolower( $args['orderby'] ) ] ) ) {
 			$query_args['orderby'] = $allowed_orderby[ strtolower( $args['orderby'] ) ];
 		}
+		if ( 'ID' !== $query_args['orderby'] ) {
+			// Orders of the same second have no fixed sequence. Two pages could repeat one order and skip another.
+			$query_args['orderby'] = array(
+				$query_args['orderby'] => $query_args['order'],
+				'ID'                   => $query_args['order'],
+			);
+		}
 		$offset = filter_var( $args['offset'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
 		if ( false !== $offset ) {
 			$query_args['offset'] = $offset;

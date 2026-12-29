@@ -1,0 +1,155 @@
+<?php
+/**
+ * Regression coverage for order reads: paging, date bounds, fields and amounts.
+ *
+ * @package Dianxiaomi\Tests\Integration
+ */
+
+declare(strict_types=1);
+
+namespace Dianxiaomi\Tests\Integration;
+
+use Automattic\WooCommerce\Utilities\OrderUtil;
+
+require_once dirname( __DIR__, 2 ) . '/inc/traits/trait-api-response.php';
+require_once dirname( __DIR__, 2 ) . '/inc/traits/trait-woocommerce-helper.php';
+require_once dirname( __DIR__, 2 ) . '/api/interface-dianxiaomi-api-handler.php';
+require_once dirname( __DIR__, 2 ) . '/api/class-dianxiaomi-api-json-handler.php';
+require_once dirname( __DIR__, 2 ) . '/api/class-dianxiaomi-api-server.php';
+require_once dirname( __DIR__, 2 ) . '/api/class-dianxiaomi-api-resource.php';
+require_once dirname( __DIR__, 2 ) . '/api/class-dianxiaomi-api-orders.php';
+
+class OrderReadRegressionTest extends TestCase {
+	private \Dianxiaomi_API_Server $server;
+	private \Dianxiaomi_API_Orders $api;
+	private array $cleanup = array();
+	private array $options = array();
+	private array $request_globals;
+	private int $user_id;
+
+	protected function set_up(): void {
+		parent::set_up();
+		$this->request_globals = array( $_GET, $_POST, $_REQUEST, $_SERVER );
+		$this->user_id         = get_current_user_id();
+		$admins                = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
+		$this->assertNotEmpty( $admins );
+		wp_set_current_user( $admins[0]->ID );
+		foreach ( array( 'woocommerce_custom_orders_table_enabled', 'woocommerce_custom_orders_table_data_sync_enabled', 'woocommerce_price_num_decimals', 'dianxiaomi_option_name' ) as $name ) {
+			$this->options[ $name ] = get_option( $name );
+		}
+		add_filter( 'wc_allow_changing_orders_storage_while_sync_is_pending', '__return_true' );
+		add_filter( 'pre_http_request', array( $this, 'block_http' ) );
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'no' );
+		$_SERVER['REQUEST_URI'] = '/dianxiaomi-api/v1/orders';
+		$this->server           = new class( '/orders' ) extends \Dianxiaomi_API_Server {
+			public array $sent_headers = array();
+
+			public function header( string $key, string $value, bool $replace = true ): void {
+				$this->sent_headers[ $key ] = $value;
+			}
+		};
+		$this->api              = new \Dianxiaomi_API_Orders( $this->server );
+	}
+
+	protected function tear_down(): void {
+		try {
+			foreach ( array_reverse( $this->cleanup ) as $object ) {
+				$object->delete( true );
+			}
+			$this->cleanup = array();
+			remove_filter( 'dianxiaomi_api_endpoints', array( $this->api, 'register_routes' ) );
+			foreach ( array( 'order', 'coupon', 'customer', 'product', 'report' ) as $resource ) {
+				remove_filter( "dianxiaomi_api_{$resource}_response", array( $this->api, 'maybe_add_meta' ), 15 );
+				remove_filter( "dianxiaomi_api_{$resource}_response", array( $this->api, 'filter_response_fields' ), 20 );
+			}
+			foreach ( $this->options as $name => $value ) {
+				false === $value ? delete_option( $name ) : update_option( $name, $value );
+			}
+			remove_filter( 'pre_http_request', array( $this, 'block_http' ) );
+			remove_filter( 'wc_allow_changing_orders_storage_while_sync_is_pending', '__return_true' );
+			wp_set_current_user( $this->user_id );
+			list( $_GET, $_POST, $_REQUEST, $_SERVER ) = $this->request_globals;
+		} finally {
+			parent::tear_down();
+		}
+	}
+
+	public function block_http(): \WP_Error {
+		return new \WP_Error( 'test_http_blocked', 'External requests are disabled during integration tests.' );
+	}
+
+	public static function storage_modes(): array {
+		return array( 'CPT' => array( false ), 'HPOS' => array( true ) );
+	}
+
+	private function use_storage( bool $hpos ): void {
+		update_option( 'woocommerce_custom_orders_table_enabled', $hpos ? 'yes' : 'no' );
+		$this->assertSame( $hpos, OrderUtil::custom_orders_table_usage_is_enabled() );
+	}
+
+	/**
+	 * Store an order whose creation and update dates are the same instant.
+	 */
+	private function create_dated_order( string $date, string $status = 'on-hold' ): int {
+		$order = new \WC_Order();
+		$order->set_status( $status );
+		$order->set_date_created( $date );
+		$order->save();
+		$this->cleanup[] = $order;
+		$order->set_date_modified( $date );
+		$order->save();
+		if ( ! OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			// CPT save() does not keep a backdated modification time. The order datastore does.
+			$order->get_data_store()->update_order_from_object( $order );
+		}
+		return $order->get_id();
+	}
+
+	/**
+	 * Send a query string through the route table, the way a client reaches the API.
+	 */
+	private function request( string $path, string $query = '' ): array {
+		parse_str( $query, $params );
+		$this->server->path         = $path;
+		$this->server->method       = 'GET';
+		$this->server->params       = array( 'GET' => $params, 'POST' => array() );
+		$this->server->sent_headers = array();
+		$result                     = $this->server->dispatch();
+		$this->assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_code() : '' );
+		return $result;
+	}
+
+	private function listed_ids( string $query ): array {
+		return array_column( $this->request( '/orders', $query )['orders'], 'id' );
+	}
+
+	public static function tied_sorts(): array {
+		$data = array();
+		foreach ( self::storage_modes() as $mode => [ $hpos ] ) {
+			foreach ( array( 'date', 'modified' ) as $orderby ) {
+				foreach ( array( 'ASC', 'DESC' ) as $order ) {
+					$data[ "$mode $orderby $order" ] = array( $hpos, $orderby, $order );
+				}
+			}
+		}
+		return $data;
+	}
+
+	/**
+	 * Bulk imports and bulk edits give many orders the same second. Paging must still return each one once.
+	 *
+	 * @dataProvider tied_sorts
+	 */
+	public function test_orders_of_the_same_second_are_paged_once( bool $hpos, string $orderby, string $order ): void {
+		$this->use_storage( $hpos );
+		$ids = array();
+		for ( $i = 0; $i < 14; $i++ ) {
+			$ids[] = $this->create_dated_order( '2041-01-01T12:00:00Z' );
+		}
+		$paged = array();
+		foreach ( range( 1, 5 ) as $page ) {
+			$paged = array_merge( $paged, $this->listed_ids( "page={$page}&filter[limit]=3&filter[orderby]={$orderby}&filter[order]={$order}&filter[created_at_min]=2041-01-01T00:00:00Z" ) );
+		}
+		$this->assertSame( 'ASC' === $order ? $ids : array_reverse( $ids ), $paged );
+	}
+}
