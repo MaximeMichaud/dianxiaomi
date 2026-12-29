@@ -522,7 +522,9 @@ class Dianxiaomi_API_Server {
 		$port      = wp_parse_url( get_home_url(), PHP_URL_PORT );
 		$host     .= is_int( $port ) ? ':' . $port : '';
 
-		return set_url_scheme( "http://{$host}{$request}" );
+		// Behind a TLS proxy, is_ssl() is false while the store address is HTTPS.
+		$scheme = wp_parse_url( get_home_url(), PHP_URL_SCHEME );
+		return set_url_scheme( "http://{$host}{$request}", is_string( $scheme ) ? $scheme : null );
 	}
 
 	/**

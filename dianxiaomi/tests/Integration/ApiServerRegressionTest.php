@@ -92,6 +92,21 @@ class ApiServerRegressionTest extends TestCase {
 		$this->assertStringContainsString( 'private', $cache_control[0] );
 	}
 
+	/** Behind a TLS proxy, WordPress sees plain HTTP while the store address is HTTPS. */
+	public function test_pagination_links_keep_the_store_scheme_behind_a_tls_proxy(): void {
+		add_filter( 'option_home', static fn (): string => 'https://store.example.test', 20 );
+		$this->orders = array( $this->create_order(), $this->create_order() );
+		$this->assertFalse( is_ssl() );
+
+		$this->serve( '/orders', array( 'filter' => array( 'limit' => '1' ) ) );
+
+		$links = $this->sent_headers['Link'] ?? array();
+		$this->assertNotEmpty( $links );
+		foreach ( $links as $link ) {
+			$this->assertStringStartsWith( '<https://store.example.test/dianxiaomi-api/v1/orders?', $link );
+		}
+	}
+
 	/** Run a whole request with the key in its header, as handle_api_requests() does before it exits. */
 	private function serve( string $path, array $query = array() ): string {
 		$api = $this->get_plugin()->api;
