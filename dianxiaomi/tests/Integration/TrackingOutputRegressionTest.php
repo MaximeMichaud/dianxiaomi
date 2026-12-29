@@ -109,4 +109,29 @@ class TrackingOutputRegressionTest extends TestCase {
 		$this->assertSame( array( 'https://track.example.com/?num=AB%261%232' ), $this->links( $this->order_page( $listed ) ) );
 		$this->assertSame( array( 'https://track.example.com/?num=AB%261%2B2:75%20001' ), $this->links( $this->order_page( $legacy ) ) );
 	}
+
+	public function test_tracking_domain_with_a_port_keeps_its_host(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'ups', 'PORT1', 'UPS' );
+		$this->get_plugin()->custom_domain = 'track.example.com:8443/?num=';
+
+		$this->assertSame(
+			array( '//track.example.com:8443/?num=PORT1', '//track.example.com:8443/?num=PORT1' ),
+			$this->links( $this->order_page( $order ) )
+		);
+	}
+
+	public function test_track_button_keeps_a_host_followed_by_a_path_and_courier_fields(): void {
+		$order = $this->create_order();
+		$this->set_tracking_info( $order, 'postnl', 'NL1', 'PostNL Domestic' );
+		$order->update_meta_data( '_dianxiaomi_tracking_postal', '1011AB' );
+		$order->update_meta_data( '_dianxiaomi_tracking_required_fields', 'tracking_postal_code' );
+		$order->save();
+		$this->get_plugin()->custom_domain = 'track.example.com/parcel/';
+
+		$this->assertSame(
+			array( '//track.example.com/parcel/NL1:1011AB', '//track.example.com/parcel/NL1:1011AB' ),
+			$this->links( $this->order_page( $order ) )
+		);
+	}
 }

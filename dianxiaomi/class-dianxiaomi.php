@@ -552,7 +552,7 @@ final class Dianxiaomi implements Subscriber_Interface {
 		}
 
 		$custom_domain = $this->custom_domain !== '' ? $this->custom_domain : 'https://t.17track.net/en#nums=';
-		if ( preg_match( '#^[a-z][a-z0-9+.-]*:|^//#i', $custom_domain ) !== 1 ) {
+		if ( preg_match( '#^(?:[a-z][a-z0-9+.-]*:)?//#i', $custom_domain ) !== 1 ) {
 			$custom_domain = '//' . ltrim( $custom_domain, '/' );
 		}
 		$tracking_url = $custom_domain . $this->encode_tracking_value( $linked_number );
@@ -709,15 +709,11 @@ final class Dianxiaomi implements Subscriber_Interface {
 			$go_url .= '&pf=wc_d&pf_c=' . rawurlencode( $tracking_provider );
 		}
 
-		if ( preg_match( '#^https?://#i', $go_url ) === 1 ) {
-			$href = esc_url( $go_url );
-		} else {
-			$relative = str_starts_with( $go_url, '//' ) ? $go_url : '//' . ltrim( $go_url, '/' );
-			$href     = esc_url( $relative );
+		if ( preg_match( '#^(?:[a-z][a-z0-9+.-]*:)?//#i', $go_url ) !== 1 ) {
+			$go_url = '//' . ltrim( $go_url, '/' );
 		}
 
-		// Show track button.
-		$html = '<div class="tracking-widget"><div class="tracking-widget -has-tracking-number"><a class="btn" href="' . $href . '" target="_blank"><span class="btn_text">' . esc_html__( 'Track', 'wc_dianxiaomi' ) . '</span></a></div></div>';
-		echo wp_kses_post( $html );
+		// Show track button. wp_kses_post() would read the host before a colon as a URL scheme and drop it.
+		echo '<div class="tracking-widget"><div class="tracking-widget -has-tracking-number"><a class="btn" href="' . esc_url( $go_url ) . '" target="_blank"><span class="btn_text">' . esc_html__( 'Track', 'wc_dianxiaomi' ) . '</span></a></div></div>';
 	}
 }
