@@ -478,6 +478,11 @@ final class Dianxiaomi implements Subscriber_Interface {
 				continue;
 			}
 			$product_id = isset( $item['product_id'] ) && is_numeric( $item['product_id'] ) ? (int) $item['product_id'] : 0;
+			if ( 0 === $product_id && isset( $item['id'] ) && is_numeric( $item['id'] ) ) {
+				// WooCommerce reports 0 for a deleted product. The order item still stores its ID.
+				$stored_id  = wc_get_order_item_meta( (int) $item['id'], '_product_id' );
+				$product_id = is_numeric( $stored_id ) ? (int) $stored_id : 0;
+			}
 			if ( in_array( $product_id, $excluded, true ) ) {
 				continue;
 			}

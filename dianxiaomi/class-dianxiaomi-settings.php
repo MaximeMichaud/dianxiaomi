@@ -302,6 +302,11 @@ class Dianxiaomi_Settings implements Subscriber_Interface {
 				echo '<option value="' . esc_attr( (string) $product_id ) . '" selected="selected">'
 					. esc_html( wp_strip_all_tags( $product->get_formatted_name() ) )
 					. '</option>';
+			} elseif ( $product_id > 0 ) {
+				// Past orders can still hold a deleted product. Dropping it here would lose the exclusion on save.
+				/* translators: %d: product ID. */
+				$label = sprintf( __( 'Deleted product (#%d)', 'dianxiaomi' ), $product_id );
+				echo '<option value="' . esc_attr( (string) $product_id ) . '" selected="selected">' . esc_html( $label ) . '</option>';
 			}
 		}
 		echo '</select>';

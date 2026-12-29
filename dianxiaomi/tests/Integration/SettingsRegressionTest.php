@@ -198,6 +198,35 @@ class SettingsRegressionTest extends TestCase {
 		);
 	}
 
+	/**
+	 * WooCommerce reports product 0 once the product is gone, but past orders still hold the item.
+	 */
+	public function test_deleted_product_stays_excluded(): void {
+		wp_set_current_user( 1 );
+		$deleted    = $this->create_product( array( 'name' => 'Deleted gift' ) );
+		$other      = $this->create_product( array( 'name' => 'Deleted item' ) );
+		$deleted_id = $deleted->get_id();
+		$order      = $this->create_order();
+		$order->add_product( $deleted );
+		$order->add_product( $other );
+		$order->save();
+		$this->store_before_admin(
+			array(
+				'plugin'                   => 'dianxiaomi',
+				'excluded_products'        => array( $deleted_id ),
+				'exclude_from_wc_rest_api' => true,
+			)
+		);
+		$deleted->delete( true );
+		$other->delete( true );
+		wp_cache_flush();
+
+		$this->assertSame( array( 'Deleted item' ), $this->rest_item_names( 'v3', $order ) );
+		$this->submit_form();
+		$this->assertSame( array( $deleted_id ), get_option( self::OPTION )['excluded_products'] );
+		$this->assertSame( array( 'Deleted item' ), $this->rest_item_names( 'v3', $order ) );
+	}
+
 	private function remove_hooks( \Dianxiaomi\Interfaces\Subscriber_Interface $subscriber ): void {
 		foreach ( $subscriber::get_subscribed_events() as $hook => $params ) {
 			$method = is_array( $params ) ? $params[0] : $params;
