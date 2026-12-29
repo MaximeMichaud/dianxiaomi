@@ -152,4 +152,24 @@ class OrderReadRegressionTest extends TestCase {
 		}
 		$this->assertSame( 'ASC' === $order ? $ids : array_reverse( $ids ), $paged );
 	}
+
+	/**
+	 * A full synchronization starts at the unix epoch and stops at a known date.
+	 *
+	 * @dataProvider storage_modes
+	 */
+	public function test_date_range_from_the_unix_epoch_keeps_the_upper_bound( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$inside  = $this->create_dated_order( '1999-01-01T12:00:00Z' );
+		$outside = $this->create_dated_order( '1999-01-03T12:00:00Z' );
+		foreach ( array( 'created', 'updated' ) as $date ) {
+			foreach ( array( '1970-01-01T00:00:00Z', '0' ) as $epoch ) {
+				$range = "filter[{$date}_at_min]={$epoch}&filter[{$date}_at_max]=1999-01-02T00:00:00Z";
+				$ids   = $this->listed_ids( $range . '&filter[limit]=-1' );
+				$this->assertContains( $inside, $ids, $range );
+				$this->assertNotContains( $outside, $ids, $range );
+				$this->assertSame( count( $ids ), $this->request( '/orders/count', $range )['count'] );
+			}
+		}
+	}
 }

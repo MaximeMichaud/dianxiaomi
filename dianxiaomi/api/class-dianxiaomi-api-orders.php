@@ -722,6 +722,8 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 		$after  = is_string( $min ) && $min !== '' ? $this->date_bound( $min ) : null;
 		$before = is_string( $max ) && $max !== '' ? $this->date_bound( $max ) : null;
 		if ( null !== $after && null !== $before ) {
+			// WooCommerce takes a leading 0 for a missing bound and drops the whole range.
+			$after = 0 === $after ? 1 : $after;
 			return $after . '...' . $before;
 		}
 		if ( null !== $after ) {
