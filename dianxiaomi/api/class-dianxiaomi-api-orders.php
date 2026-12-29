@@ -319,6 +319,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 	 * @return array<string, mixed>|WP_Error Updated order data or error.
 	 */
 	public function edit_order( string|int $id, array $data ): array|WP_Error {
+		$this->lock_order( (int) $id );
 		$id = $this->validate_request( (int) $id, 'shop_order', 'edit' );
 		if ( is_wp_error( $id ) ) {
 			return $id;
@@ -401,6 +402,7 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 	 * @return array<string, mixed>|WP_Error Returns the updated order data or a WP_Error object if an error occurs.
 	 */
 	public function ship_order( string|int $id, array $data ): array|WP_Error {
+		$this->lock_order( (int) $id );
 		$validated_id = $this->validate_request( (int) $id, 'shop_order', 'edit' );
 
 		if ( is_wp_error( $validated_id ) ) {
@@ -760,6 +762,18 @@ final class Dianxiaomi_API_Orders extends Dianxiaomi_API_Resource {
 			return new WP_Error( 'dianxiaomi_api_invalid_order_status', __( 'Invalid order status', 'dianxiaomi' ), array( 'status' => 400 ) );
 		}
 		return $normalized;
+	}
+
+	/**
+	 * Wait for another update of the same order to finish, before this request reads it.
+	 *
+	 * A repeated request would otherwise read the old status and send the customer the same email again.
+	 * The database frees the lock when the request ends. After 15 seconds, the update continues without it.
+	 */
+	private function lock_order( int $id ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- WordPress has no lock API, and a cached lock would not lock.
+		$wpdb->query( $wpdb->prepare( 'SELECT GET_LOCK( %s, 15 )', $wpdb->prefix . 'dianxiaomi_order_' . $id ) );
 	}
 
 	/**
